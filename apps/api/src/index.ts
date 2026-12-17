@@ -4,6 +4,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
 
 const db = new PrismaClient();
 const app = express();
@@ -98,8 +99,8 @@ app.patch('/api/v1/profile',async(req,res)=>{
 });
 app.get('/api/v1/dashboard',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
- const [enrollments,credits]=await Promise.all([db.enrollment.count({where:{userId:user.id}}),db.creditEvent.aggregate({where:{userId:user.id},_sum:{delta:true}})]);
- return res.json({data:{enrollments,credits:credits._sum.delta??0}});
+ const [enrollments,credits,xp]=await Promise.all([db.enrollment.count({where:{userId:user.id}}),db.creditEvent.aggregate({where:{userId:user.id},_sum:{delta:true}}),db.taskCompletion.aggregate({where:{enrollment:{userId:user.id}},_sum:{xp:true},_count:true})]);
+ return res.json({data:{enrollments,credits:credits._sum.delta??0,xp:xp._sum.xp??0,verifiedTasks:xp._count}});
 });
 // Public catalog exposes metadata only; task instructions require enrollment.
 app.get('/api/v1/modules',async(_req,res)=>{
@@ -129,21 +130,56 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  const row=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{id:true,project:{select:{title:true,slug:true}},version:{select:{number:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,tasks:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,xp:true}}}}}}}});
  if(!row)return fail(res,404,'NOT_FOUND','Enrollment not found.');
  if(row.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
- return res.json({data:row});
+ const completed=await db.taskCompletion.findMany({where:{enrollmentId:row.id},select:{taskId:true}});
+ const ids=new Set(completed.map(c=>c.taskId));
+ const phases=row.version.phases.map(p=>({...p,completed:p.tasks.length>0&&p.tasks.every(t=>ids.has(t.id)),tasks:p.tasks.map(t=>({...t,verified:ids.has(t.id)}))}));
+ return res.json({data:{...row,version:{...row.version,phases}}});
 });
 // Task instructions are scoped to the authenticated student's pinned curriculum.
+async function verificationContext(enrollmentId:string,taskId:string,userId:string){
+ const enrollment=await db.enrollment.findFirst({where:{id:enrollmentId,userId},include:{version:true,project:true}});
+ if(!enrollment||enrollment.projectId!==enrollment.version.projectId)throw new VerificationError(404,'NOT_FOUND','Enrollment not found.');
+ if(enrollment.version.accessTier!=='FREE')throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ const task=await db.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
+ if(!task)throw new VerificationError(404,'NOT_FOUND','Task not found in your project.');
+ return {enrollment,task,available:hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey)};
+}
+const completionSelect={commitSha:true,xp:true,credits:true,verifiedAt:true} as const;
 app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
- const enrollment=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{versionId:true,projectId:true,version:{select:{projectId:true,difficulty:true,accessTier:true}}}});
- if(!enrollment||enrollment.projectId!==enrollment.version.projectId)return fail(res,404,'NOT_FOUND','Enrollment not found.');
- if(enrollment.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
- const task=await db.task.findFirst({where:{id:req.params.taskId,phase:{versionId:enrollment.versionId}},select:{id:true,title:true,position:true,instructions:true,xp:true,eligible:true,phase:{select:{title:true,position:true}}}});
- if(!task)return fail(res,404,'NOT_FOUND','Task not found in your project.');
- const potentialCredits=task.eligible ? (enrollment.version.difficulty==='BASIC'?1:enrollment.version.difficulty==='INTERMEDIATE'?2:5) : 0;
- return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:task.phase,xp:task.eligible?task.xp:0,potentialCredits,verificationStatus:'NOT_VERIFIED',verificationAvailable:false}});
+ const {enrollment,task,available}=await verificationContext(req.params.id,req.params.taskId,user.id);
+ const [completion,proof]=await Promise.all([
+  db.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:enrollment.id,taskId:task.id}},select:completionSelect}),
+  available?db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id},select:{token:true,repositoryFullName:true}}):null
+ ]);
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available,verificationKind:available?'GITHUB_STATIC':null,proof,completion}});
+});
+app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const {enrollment,available}=await verificationContext(req.params.id,req.params.taskId,user.id);
+ if(!available)return fail(res,409,'CHECK_UNAVAILABLE','This task does not have a verification checker yet.');
+ return res.json({data:await getProof(db,enrollment.id)});
+});
+const verifyLimit=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many verification attempts. Try again later.')}});
+app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const {enrollment,task,available}=await verificationContext(req.params.id,req.params.taskId,user.id);
+ if(!available)return fail(res,409,'CHECK_UNAVAILABLE','This task does not have a verification checker yet.');
+ const existing=await db.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:enrollment.id,taskId:task.id}},select:completionSelect});
+ if(existing)return res.json({data:{status:'VERIFIED',alreadyVerified:true,completion:existing}});
+ const submission=parseSubmission(req.body);
+ const proof=await db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id}});
+ if(!proof)return fail(res,409,'PROOF_REQUIRED','Generate your repository proof first.');
+ const evidence=await verifyGithubEvidence(submission,proof.token);
+ try{
+  const result=await recordCompletion(db,user.id,enrollment.id,task.id,proof.token,evidence);
+  const {commitSha,xp,credits,verifiedAt}=result.completion;
+  return res.json({data:{status:'VERIFIED',alreadyVerified:result.alreadyVerified,completion:{commitSha,xp,credits,verifiedAt}}});
+ }catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'REPOSITORY_USED','This repository is already linked to a learning project. Use a separate repository.');throw e}
 });
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
+ if(err instanceof VerificationError)return fail(res,err.status,err.code,err.message);
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');
  if(err && typeof err==='object' && 'status' in err && err.status===400)return fail(res,400,'INVALID_JSON','Invalid request body.');
  if(err && typeof err==='object' && 'status' in err && err.status===413)return fail(res,413,'BODY_TOO_LARGE','Request is too large.');

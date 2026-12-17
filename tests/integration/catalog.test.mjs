@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PrismaClient} from '@prisma/client';
+import {recordCompletion} from '../../apps/api/src/verification.ts';
 const base='http://127.0.0.1:4000/api/v1';
 async function call(path,method='GET',body,cookie=''){
  const r=await fetch(base+path,{method,headers:{'x-bnb-request':'1',...(cookie?{cookie}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -27,7 +29,8 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
  assert.equal(detail.r.status,200);
  assert.ok(detail.data.data.instructions.includes('Expected result:'));
  assert.equal(detail.data.data.verificationStatus,'NOT_VERIFIED');
- assert.equal(detail.data.data.verificationAvailable,false);
+ assert.equal(detail.data.data.verificationAvailable,true);
+ assert.equal(detail.data.data.proof,null);
  assert.equal(detail.data.data.potentialCredits,1);
  assert.equal(detail.data.data.xp,50);
  const notes=await call('/projects/notes/enroll','POST',undefined,ca);
@@ -36,4 +39,35 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
  const otherTask=notesRoadmap.data.data.version.phases[0].tasks[0].id;
  assert.equal((await call('/enrollments/'+enrollmentId+'/tasks/'+otherTask,'GET',undefined,ca)).r.status,404);
  assert.equal((await call('/dashboard','GET',undefined,ca)).data.data.credits,0);
+ // The HTTP route never accepts a client-supplied result, XP or credit amount.
+ assert.equal((await call(taskPath+'/verify','POST',{status:'VERIFIED',xp:10000},ca)).r.status,400);
+ assert.equal((await call(taskPath+'/proof','POST',undefined,cb)).r.status,404);
+ assert.equal((await call(taskPath+'/proof','POST')).r.status,401);
+ assert.equal((await call('/enrollments/'+notes.data.data.id+'/tasks/'+otherTask+'/proof','POST',undefined,ca)).r.status,409);
+ const proof=await call(taskPath+'/proof','POST',undefined,ca);
+ assert.equal(proof.r.status,200);assert.match(proof.data.data.token,/^[a-f0-9]{48}$/);
+ assert.equal((await call(taskPath+'/proof','POST',undefined,ca)).data.data.token,proof.data.data.token);
+ assert.equal((await call(taskPath+'/verify','POST',{repositoryUrl:'https://wrong.example/test/repo',commitSha:'a'.repeat(40)},ca)).r.status,400);
+ // Test the DB service against disposable PostgreSQL with trusted fixture evidence.
+ // The external GitHub reader is tested separately with mock HTTP responses; no live rewards are affected.
+ const db=new PrismaClient();
+ try{
+  const evidence={repositoryId:'fixture-'+suffix,repositoryFullName:'fixture/repository',commitSha:'a'.repeat(40)};
+  const results=await Promise.all([1,2].map(()=>recordCompletion(db,a.data.data.id,enrollmentId,taskId,proof.data.data.token,evidence)));
+  assert.equal(results.filter(x=>!x.alreadyVerified).length,1);
+  assert.equal(await db.taskCompletion.count({where:{enrollmentId}}),1);
+  assert.equal(await db.creditEvent.count({where:{userId:a.data.data.id}}),1);
+  const verified=await call(taskPath,'GET',undefined,ca);assert.equal(verified.data.data.verificationStatus,'VERIFIED');
+  assert.equal(verified.data.data.completion.xp,50);
+  const progress=await call('/enrollments/'+enrollmentId,'GET',undefined,ca);
+  assert.equal(progress.data.data.version.phases[0].tasks[0].verified,true);assert.equal(progress.data.data.version.phases[0].completed,false);
+  const stats=await call('/dashboard','GET',undefined,ca);
+  assert.equal(stats.data.data.credits,1);assert.equal(stats.data.data.xp,50);assert.equal(stats.data.data.verifiedTasks,1);
+  assert.equal((await call(taskPath+'/verify','POST',{},ca)).data.data.alreadyVerified,true);
+  await assert.rejects(recordCompletion(db,b.data.data.id,enrollmentId,taskId,proof.data.data.token,evidence),{code:'NOT_FOUND'});
+  const other=await call('/projects/todo/enroll','POST',undefined,cb);
+  const otherProof=await call('/enrollments/'+other.data.data.id+'/tasks/'+taskId+'/proof','POST',undefined,cb);
+  await assert.rejects(recordCompletion(db,b.data.data.id,other.data.data.id,taskId,otherProof.data.data.token,evidence),{code:'P2002'});
+  assert.equal((await call('/dashboard','GET',undefined,cb)).data.data.credits,0);
+ }finally{await db.$disconnect()}
 });

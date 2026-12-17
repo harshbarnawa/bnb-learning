@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseSubmission,verifyGithubEvidence,hasStaticChecker,potentialCredits} from '../apps/api/src/verification.ts';
+
+export const sha='a'.repeat(40);
+export function githubFixture({token='proof-123',head=sha,privateRepo=false,missingApp=false,missingProof=false,manifest,repoId=12345}={}){
+ const pack=manifest??{dependencies:{react:'19.0.0','react-dom':'19.0.0'},devDependencies:{vite:'6.0.0'},scripts:{dev:'vite'}};
+ const file=text=>({type:'file',encoding:'base64',size:Buffer.byteLength(text),content:Buffer.from(text).toString('base64')});
+ return async (url,options)=>{
+  const u=new URL(url);
+  assert.equal(u.origin,'https://api.github.com');assert.equal(options.redirect,'error');
+  const base='/repos/learner/todo';
+  if(u.pathname===base)return Response.json({id:repoId,full_name:'learner/todo',private:privateRepo,default_branch:'main'});
+  if(u.pathname===base+'/commits/main')return Response.json({sha:head});
+  assert.equal(u.searchParams.get('ref'),sha);
+  if(u.pathname===base+'/contents/.bnb-verification'&&!missingProof)return Response.json(file(token+'\n'));
+  if(u.pathname===base+'/contents/package.json')return Response.json(file(JSON.stringify(pack)));
+  if(u.pathname===base+'/contents/index.html')return Response.json(file('<div id="root"></div>'));
+  if(u.pathname===base+'/contents/src/App.jsx'&&!missingApp)return Response.json(file('export default function App(){return null}'));
+  return new Response(null,{status:404});
+ }
+}
+const submission=parseSubmission({repositoryUrl:'https://github.com/learner/todo',commitSha:sha});
+test('verification only accepts an exact public GitHub repo URL and immutable SHA',()=>{
+ for(const repositoryUrl of ['http://github.com/learner/todo','https://evil.com/learner/todo','https://github.com@evil.com/learner/todo','https://github.com/learner/../todo','https://github.com/learner/todo?x=1','https://github.com/learner/%2e%2e','https://github.com/learner/todo#readme']){
+  assert.throws(()=>parseSubmission({repositoryUrl,commitSha:sha}),{code:'INVALID_EVIDENCE'});
+ }
+ assert.throws(()=>parseSubmission({repositoryUrl:'https://github.com/learner/todo',commitSha:'main'}),{code:'INVALID_EVIDENCE'});
+ assert.equal(parseSubmission({repositoryUrl:'https://github.com/Learner/Todo.git',commitSha:sha}).repo,'todo');
+});
+test('static evidence checks proof, default branch commit and the Vite React files',async()=>{
+ assert.deepEqual(await verifyGithubEvidence(submission,'proof-123',githubFixture()),{repositoryId:'12345',repositoryFullName:'learner/todo',commitSha:sha});
+ for(const options of [{token:'wrong'},{missingProof:true},{head:'b'.repeat(40)},{privateRepo:true},{missingApp:true},{manifest:{}}]){
+  await assert.rejects(verifyGithubEvidence(submission,'proof-123',githubFixture(options)),{code:'CHECK_FAILED'});
+ }
+ await assert.rejects(verifyGithubEvidence(submission,'proof-123',async()=>new Response(null,{status:429})),{code:'VERIFIER_UNAVAILABLE'});
+ await assert.rejects(verifyGithubEvidence(submission,'proof-123',async()=>new Response('x'.repeat(200000))),{code:'CHECK_FAILED'});
+});
+test('only implemented static starter tasks can complete; credit rules are shared',()=>{
+ assert.equal(hasStaticChecker('todo',1,1,'setup'),true);
+ assert.equal(hasStaticChecker('todo',1,1,'dependencies'),false);
+ assert.equal(hasStaticChecker('todo',2,1,'setup'),false);
+ assert.equal(hasStaticChecker('notes',1,1,'setup'),false);
+ assert.equal(potentialCredits('BASIC',true),1);
+ assert.equal(potentialCredits('INTERMEDIATE',true),2);
+ assert.equal(potentialCredits('ADVANCED',true),5);
+ assert.equal(potentialCredits('BASIC',true,'PLUS'),5);
+ assert.equal(potentialCredits('ADVANCED',false),0);
+});

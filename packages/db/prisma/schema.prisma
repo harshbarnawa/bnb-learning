@@ -91,6 +91,7 @@ model Task {
   instructions String
   xp Int @default(0)
   eligible Boolean @default(true)
+  completions TaskCompletion[]
   @@unique([phaseId,position])
   @@unique([phaseId,logicalKey])
 }
@@ -103,6 +104,8 @@ model Enrollment {
   versionId String
   version ProjectVersion @relation(fields:[versionId],references:[id])
   createdAt DateTime @default(now())
+  proof RepositoryProof?
+  completions TaskCompletion[]
   @@unique([userId,projectId])
 }
 model CreditEvent {
@@ -113,4 +116,28 @@ model CreditEvent {
   delta Int
   createdAt DateTime @default(now())
   @@unique([userId,sourceKey])
+}
+
+model RepositoryProof {
+  enrollmentId String @id
+  enrollment Enrollment @relation(fields:[enrollmentId],references:[id],onDelete:Cascade)
+  token String @unique
+  repositoryId String? @unique
+  repositoryFullName String?
+  createdAt DateTime @default(now())
+}
+model TaskCompletion {
+  id String @id @default(uuid())
+  enrollmentId String
+  enrollment Enrollment @relation(fields:[enrollmentId],references:[id],onDelete:Cascade)
+  taskId String
+  task Task @relation(fields:[taskId],references:[id],onDelete:Restrict)
+  repositoryId String
+  commitSha String
+  xp Int
+  credits Int
+  verifiedAt DateTime @default(now())
+  @@unique([enrollmentId,taskId])
+  @@index([taskId])
+  @@index([verifiedAt])
 }

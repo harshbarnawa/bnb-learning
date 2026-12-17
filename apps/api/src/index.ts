@@ -131,6 +131,17 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  if(row.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  return res.json({data:row});
 });
+// Task instructions are scoped to the authenticated student's pinned curriculum.
+app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const enrollment=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{versionId:true,projectId:true,version:{select:{projectId:true,difficulty:true,accessTier:true}}}});
+ if(!enrollment||enrollment.projectId!==enrollment.version.projectId)return fail(res,404,'NOT_FOUND','Enrollment not found.');
+ if(enrollment.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ const task=await db.task.findFirst({where:{id:req.params.taskId,phase:{versionId:enrollment.versionId}},select:{id:true,title:true,position:true,instructions:true,xp:true,eligible:true,phase:{select:{title:true,position:true}}}});
+ if(!task)return fail(res,404,'NOT_FOUND','Task not found in your project.');
+ const potentialCredits=task.eligible ? (enrollment.version.difficulty==='BASIC'?1:enrollment.version.difficulty==='INTERMEDIATE'?2:5) : 0;
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:task.phase,xp:task.eligible?task.xp:0,potentialCredits,verificationStatus:'NOT_VERIFIED',verificationAvailable:false}});
+});
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');

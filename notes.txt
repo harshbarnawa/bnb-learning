@@ -47,3 +47,12 @@ Navigation color update
 - Kept the navbar white and main content light.
 - Used a deeper mint green sidebar with white text for readability, and a dark green footer.
 - Kept navigation colors in the shared theme tokens.
+
+Phase 2 - Accounts
+- I added email/password registration, login and logout with Express and PostgreSQL.
+- Passwords use salted scrypt hashes. Session tokens are random, stored as hashes in the database and sent in HttpOnly cookies. Logout deletes the session.
+- The server checks session ownership before returning profile or dashboard data. Frontend navigation follows the real session.
+- Profile supports name, username, phone and small raster profile photos. Email is read-only until verified email change is available.
+- Dashboard reads enrollment count and credits from PostgreSQL; XP and streaks wait for verification.
+- The local Vite proxy forwards /api requests to Express. Production API hosting and email verification are still pending.
+- CI now uses disposable PostgreSQL for account lifecycle tests. Postman has the same API flow.

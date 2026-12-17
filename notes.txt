@@ -4,7 +4,7 @@ Goal: Learn coding by building projects. Not just watching tutorials.
 
 Phase 1 - Foundation
 - I kept frontend, backend and shared packages in one repo (monorepo).
-- React + TypeScript + Vite for frontend. Mint green theme, light/dark mode.
+- React + TypeScript + Vite for frontend. BNB logo colors, light mode only.
 - Express for REST API. Current endpoint: GET /api/v1/health.
 - PostgreSQL stores users, project versions, phases, tasks and credits.
 - Prisma helps me work with PostgreSQL using TypeScript.
@@ -26,3 +26,12 @@ Local learning
 - Current Postman collection only tests implemented API routes. Add new requests as features are built.
 
 Pending: actual database migration, auth, live catalog, verification, rewards, admin and payments.
+
+Home redesign
+- I changed the landing page into a learning workspace with a sidebar and compact hero.
+- I used the uploaded BNB logo and sampled the mint background and green accent.
+- The project playground has five interactive previews: Todo, Notes, Store, Streaming and Chat.
+- Preview actions stay in browser state and never award credits or unlock paid courses.
+- I added pages for dashboard, projects, rewards, subscriptions, premium and profile settings.
+- Auth and billing are not connected yet; no fake logins or payments.
+- Footer groups links by Learn, Explore and Connect; exact contact email and LinkedIn URL are pending.

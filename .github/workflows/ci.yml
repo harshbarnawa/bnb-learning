@@ -5,15 +5,42 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bnb
+          POSTGRES_PASSWORD: local
+          POSTGRES_DB: bnb_learning
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bnb -d bnb_learning"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://bnb:local@localhost:5432/bnb_learning
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
       - run: npm install
+      - run: npm run db:generate
+      - run: npm test
       - run: npm run build
       - run: npm run db:validate
-        env:
-          DATABASE_URL: postgresql://bnb:local@localhost:5432/bnb_learning
+      - name: Prepare disposable test database
+        run: npm exec -w @bnb/db -- prisma db push --skip-generate
+      - name: Run authentication integration tests
+        run: |
+          npm run dev:api > /tmp/bnb-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true; cat /tmp/bnb-api.log' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/api/v1/health; then break; fi
+            sleep 1
+          done
+          node --test tests/integration/auth.test.mjs

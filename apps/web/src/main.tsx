@@ -1,58 +1,54 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@bnb/ui/tokens.css';
 import './style.css';
 
 const projects = [
-  { name: 'Todo Application', level: 'Basic', access: 'Free', description: 'Build a practical React task manager.', symbol: '01' },
-  { name: 'E-commerce Platform', level: 'Advanced', access: 'Premium', description: 'Build a production-style online store.', symbol: '02' },
-  { name: 'Streaming Platform', level: 'Advanced', access: 'Premium', description: 'Build an OTT-inspired learning project.', symbol: '03' },
-  { name: 'Real-time Chat', level: 'Advanced', access: 'Premium', description: 'Build a real-time messaging application.', symbol: '04' },
+ {id:'todo',name:'Todo App',icon:'✓',level:'Basic',premium:false,description:'Build a task manager from scratch with React.',skills:['React','JavaScript','CSS'],credits:1},
+ {id:'notes',name:'Notes App',icon:'✎',level:'Basic',premium:false,description:'Create and edit notes in a clean, interactive interface.',skills:['React','JavaScript'],credits:1},
+ {id:'store',name:'E-commerce',icon:'▣',level:'Advanced',premium:true,description:'Build a complete online store with products and a cart.',skills:['React','Express','MongoDB'],credits:5},
+ {id:'stream',name:'Streaming App',icon:'▶',level:'Advanced',premium:true,description:'Create a streaming catalog with a personalized watchlist.',skills:['React','REST API','MongoDB'],credits:5},
+ {id:'chat',name:'Chat App',icon:'▤',level:'Advanced',premium:true,description:'Build a real-time messaging app.',skills:['React','Node.js','WebSockets'],credits:5},
 ] as const;
-
-function initialTheme(): boolean {
-  try {
-    const saved = localStorage.getItem('bnb-theme');
-    if (saved === 'dark' || saved === 'light') return saved === 'dark';
-  } catch { /* storage may be unavailable */ }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+type Project = typeof projects[number];
+const nav = [
+ {id:'home',label:'Home',icon:'⌂'},{id:'dashboard',label:'Dashboard',icon:'▦'},{id:'projects',label:'Projects',icon:'▤'},{id:'rewards',label:'XP & Rewards',icon:'☆'},{id:'subscriptions',label:'Subscriptions',icon:'◇'},{id:'premium',label:'Premium Features',icon:'♔'},{id:'settings',label:'Settings',icon:'⚙'}
+] as const;
+type Page=typeof nav[number]['id'];
+function pageFromHash():Page { return nav.find(n=>n.id===location.hash.slice(1))?.id??'home'; }
+function Brand(){return <a href="#home" className="brand"><img src="/brand.svg" alt="BNB"/><span>Learning<span className="brand-dot">.</span></span></a>}
+function Demo({project}:{project:Project}){
+ const [tasks,setTasks]=useState([{id:1,text:'Create project structure',done:true},{id:2,text:'Build the main component',done:false}]);
+ const [value,setValue]=useState('');const [note,setNote]=useState('My first project idea');const [cart,setCart]=useState(0);const [watch,setWatch]=useState<string[]>([]);const [messages,setMessages]=useState(['Welcome to the demo!']);
+ function submit(e:FormEvent){e.preventDefault();if(!value.trim())return;if(project.id==='todo')setTasks(t=>[...t,{id:Date.now(),text:value.trim(),done:false}]);else setMessages(m=>[...m,value.trim()]);setValue('');}
+ if(project.id==='todo')return <div className="demo"><h3>My tasks <small>{tasks.filter(t=>t.done).length}/{tasks.length} completed</small></h3><form className="inline-form" onSubmit={submit}><input aria-label="New task" placeholder="Add a task..." maxLength={100} value={value} onChange={e=>setValue(e.target.value)}/><button className="primary">Add</button></form><div className="task-list">{tasks.map(t=><div className="task-row" key={t.id}><label><input type="checkbox" checked={t.done} onChange={()=>setTasks(ts=>ts.map(x=>x.id===t.id?{...x,done:!x.done}:x))}/><span className={t.done?'done':''}>{t.text}</span></label><button className="plain" aria-label={'Remove '+t.text} onClick={()=>setTasks(ts=>ts.filter(x=>x.id!==t.id))}>×</button></div>)}</div></div>;
+ if(project.id==='notes')return <div className="demo"><h3>Quick notes</h3><label htmlFor="note">Your note</label><textarea id="note" rows={5} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/><small>{note.length}/500 characters</small></div>;
+ if(project.id==='store')return <div className="demo"><h3>Mini store <small>Cart: {cart}</small></h3><div className="mini-grid">{['Notebook','Headphones','Backpack'].map((n,i)=><div className="mini-card" key={n}><div className="mini-art">{['▤','♫','▣'][i]}</div><strong>{n}</strong><button onClick={()=>setCart(c=>c+1)}>Add to cart</button></div>)}</div><button onClick={()=>setCart(0)}>Clear cart</button></div>;
+ if(project.id==='stream')return <div className="demo"><h3>Watchlist <small>{watch.length} saved</small></h3><div className="mini-grid">{['The Journey','Beyond Earth','Code Stories'].map(n=><div className="mini-card" key={n}><div className="mini-art">▶</div><strong>{n}</strong><button aria-pressed={watch.includes(n)} onClick={()=>setWatch(w=>w.includes(n)?w.filter(x=>x!==n):[...w,n])}>{watch.includes(n)?'Saved ✓':'Watchlist +'}</button></div>)}</div></div>;
+ return <div className="demo"><h3>Demo chat</h3><div className="messages">{messages.map((m,i)=><p key={i}>{m}</p>)}</div><form className="inline-form" onSubmit={submit}><input aria-label="Message" placeholder="Write a message..." maxLength={200} value={value} onChange={e=>setValue(e.target.value)}/><button className="primary">Send</button></form></div>;
 }
-
-function App() {
-  const [dark, setDark] = useState(initialTheme);
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    try { localStorage.setItem('bnb-theme', dark ? 'dark' : 'light'); } catch { /* optional preference */ }
-  }, [dark]);
-  return <div className="app">
-    <header className="header">
-      <a className="brand" href="#home" aria-label="BNB Learning home">BNB <span>Learning.</span></a>
-      <nav aria-label="Main navigation"><a href="#projects">Projects</a><a href="#method">How it works</a></nav>
-      <button type="button" onClick={() => setDark(!dark)} aria-label="Toggle dark mode" aria-pressed={dark}>{dark ? 'Light mode' : 'Dark mode'}</button>
-    </header>
-    <main id="home">
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="eyebrow">BUILD YOUR SKILLS · ONE PROJECT AT A TIME</div>
-        <h1 id="hero-title">Don't just learn.<br/><span>Build something.</span></h1>
-        <p>Learn programming through real projects, guided tasks, verified progress and meaningful rewards.</p>
-        <a className="primary" href="#projects">Explore project previews <span aria-hidden="true">↗</span></a>
-        <div className="notice" role="note">Development preview — live accounts, catalog, subscriptions and verification are not connected yet.</div>
-      </section>
-      <section id="projects" aria-labelledby="projects-title">
-        <div className="section-heading"><div><div className="eyebrow">LEARNING BY DOING</div><h2 id="projects-title">Build your next project.</h2></div><p>Illustrative MERN learning catalog</p></div>
-        <div className="grid">{projects.map(p => <article key={p.name}>
-          <div className="project-art" aria-hidden="true"><span>{p.symbol}</span><div>{'{ }'}</div></div>
-          <div className="tags"><span>{p.level}</span><span>{p.access === 'Premium' ? '🔒 Premium' : 'Free'}</span></div>
-          <h3>{p.name}</h3><p>{p.description}</p>
-          <div className="preview-label">{p.access === 'Premium' ? 'Subscribe to unlock' : 'Start project'} <small>· preview</small></div>
-        </article>)}</div>
-      </section>
-      <section id="method" className="method" aria-labelledby="method-title">
-        <h2 id="method-title">Learn. Build. Level Up.</h2>
-        <div className="steps">{['Choose a project', 'Build guided tasks', 'Verify and earn'].map((step, i) => <div key={step}><span>0{i + 1}</span><strong>{step}</strong></div>)}</div>
-      </section>
-    </main>
-    <footer>Board N Byte · BNB Learning V1 foundation</footer>
-  </div>;
+function ProjectCard({project,onTry}:{project:Project,onTry:()=>void}){return <article className="project-card"><div className="project-symbol">{project.icon}</div><div className="tags"><span>{project.level}</span><span>{project.premium?'🔒 Premium':'Free'}</span></div><h3>{project.name}</h3><p>{project.description}</p><div className="skills">{project.skills.map(s=><span key={s}>{s}</span>)}</div><div className="card-bottom"><small>+{project.credits} credit / verified task</small>{project.premium?<a href="#subscriptions" className="text-link">Subscribe to unlock →</a>:<button onClick={onTry}>Try demo →</button>}</div></article>}
+function App(){
+ const [page,setPage]=useState<Page>(pageFromHash);const [selected,setSelected]=useState<Project>(projects[0]);const [showAuth,setShowAuth]=useState(false);const [search,setSearch]=useState('');const [mobile,setMobile]=useState(false);
+ useEffect(()=>{const f=()=>{setPage(pageFromHash());setMobile(false);window.scrollTo(0,0);};window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[]);
+ useEffect(()=>{if(!showAuth)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setShowAuth(false)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[showAuth]);
+ function openDemo(p:Project){setSelected(p);if(page!=='home')location.hash='home';requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('showcase')?.scrollIntoView({behavior:'smooth'})))}
+ const visible=projects.filter(p=>(page!=='premium'||p.premium)&&[p.name,p.description,...p.skills].join(' ').toLowerCase().includes(search.toLowerCase()));
+ return <><header className="topbar"><button className="mobile-toggle" aria-expanded={mobile} aria-label="Toggle navigation" onClick={()=>setMobile(v=>!v)}>☰</button><Brand/><form className="search" onSubmit={e=>{e.preventDefault();location.hash='projects'}}><input aria-label="Search projects" placeholder="Search projects or skills..." value={search} onChange={e=>setSearch(e.target.value)}/><button aria-label="Search" type="submit">⌕</button></form><button className="primary sign-in" onClick={()=>setShowAuth(true)}>Sign in</button></header>
+ <aside className={mobile?'sidebar open':'sidebar'} aria-label="Main navigation"><p className="nav-heading">WORKSPACE</p><nav>{nav.map(n=><a key={n.id} href={'#'+n.id} aria-current={page===n.id?'page':undefined} className={page===n.id?'active':''}><span className="nav-icon" aria-hidden="true">{n.icon}</span>{n.label}</a>)}</nav><div className="sidebar-bottom"><p className="nav-heading">ACCOUNT</p><button onClick={()=>setShowAuth(true)}>↪ &nbsp; Sign in</button><p>Learn by building.<br/>Grow with every task.</p></div></aside>
+ <div className="workspace"><main>
+ {page==='home'&&<><section className="welcome"><div><span className="eyebrow">LEARN BY BUILDING</span><h1>Your next project starts here.</h1><p>Practice real development, one guided task at a time. Build skills that matter.</p><a className="primary" href="#projects">Explore projects →</a></div><div className="welcome-art" aria-hidden="true"><span>01 / BUILD</span><strong>&lt;/&gt;</strong><span>LEARN · VERIFY · GROW</span></div></section>
+ <section id="showcase" className="showcase"><div className="section-title"><div><span className="eyebrow">PROJECT PLAYGROUND</span><h2>What do you want to build?</h2><p>Pick a project and experience a small working version before you learn.</p></div><a className="text-link" href="#projects">All projects →</a></div><div className="project-tabs" aria-label="Choose a project demo">{projects.map(p=><button key={p.id} aria-pressed={p.id===selected.id} className={p.id===selected.id?'selected':''} onClick={()=>setSelected(p)}><span aria-hidden="true">{p.icon}</span> {p.name}</button>)}</div>
+ <div className="playground"><div className="playground-info"><div className="tags"><span>{selected.level}</span><span>{selected.premium?'🔒 Premium course':'Free course'}</span></div><h3>{selected.name}</h3><p>{selected.description}</p><div className="skills">{selected.skills.map(s=><span key={s}>{s}</span>)}</div><p className="small">Try the interactive preview. Demo actions do not earn XP or credits.</p><button className="primary" onClick={()=>document.getElementById('demo-panel')?.focus()}>Try it yourself →</button><a className="text-link" href={selected.premium?'#subscriptions':'#projects'}>{selected.premium?'Subscribe to unlock the course':'Explore guided projects'} →</a></div><div id="demo-panel" className="browser" tabIndex={-1}><div className="browser-bar"><i/><i/><i/><span>{selected.name} / interactive preview</span></div><Demo key={selected.id} project={selected}/></div></div></section>
+ <section><div className="section-title"><div><span className="eyebrow">START YOUR JOURNEY</span><h2>Popular projects</h2></div><a className="text-link" href="#projects">Browse catalog →</a></div><div className="project-grid">{projects.slice(0,3).map(p=><ProjectCard key={p.id} project={p} onTry={()=>openDemo(p)}/>)}</div></section>
+ <section className="how"><h2>Learn. Build. Level up.</h2><div className="three-grid">{[['01','Choose a project','Find a project for your skill level.'],['02','Complete guided tasks','Follow phases, hints and practical exercises.'],['03','Verify and earn','Earn rewards when your real code passes checks.']].map(([n,t,d])=><div key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></div>)}</div></section></>}
+ {(page==='projects'||page==='premium')&&<><div className="page-heading"><span className="eyebrow">MERN STACK</span><h1>{page==='premium'?'Premium projects':'Project library'}</h1><p>Explore the planned project catalog. Guided enrollment is not connected yet.</p></div><label className="filter">Filter projects<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name or skill"/></label><div className="project-grid">{visible.map(p=><ProjectCard key={p.id} project={p} onTry={()=>openDemo(p)}/>)}</div>{!visible.length&&<p>No matching projects.</p>}</>}
+ {page==='dashboard'&&<><div className="page-heading"><h1>Your dashboard</h1><p>Sign in to track your learning progress when accounts are available.</p></div><div className="three-grid">{['Verified tasks','Total XP','Current streak'].map(t=><article className="stat" key={t}><small>{t}</small><h2>—</h2><p>Not connected</p></article>)}</div><section className="panel"><h2>Learning activity</h2><p>Verified activity will appear here after account and verification integration.</p><div className="heatmap" aria-label="Empty learning activity preview">{Array.from({length:371},(_,i)=><span key={i}/>)}</div></section><a href="#projects" className="primary">Explore projects</a></>}
+ {page==='rewards'&&<><div className="page-heading"><h1>XP &amp; Rewards</h1><p>Earn XP and redeemable credits from verified tasks.</p></div><div className="three-grid">{[['Basic','1'],['Intermediate','2'],['Advanced / Premium','5']].map(([t,n])=><article className="stat" key={t}><small>{t}</small><h2>{n}</h2><p>Credits per eligible verified task</p></article>)}</div><section className="panel"><h2>Rewards store</h2><p>Planned rewards include BNB merchandise and subscription benefits. Redemption is not open yet.</p></section></>}
+ {page==='subscriptions'&&<><div className="page-heading"><h1>Find your learning plan</h1><p>Premium projects require a subscription. Billing is not connected yet.</p></div><div className="three-grid">{[['Free','Basic projects'],['Plus','Premium projects'],['Pro','Advanced benefits']].map(([t,d])=><article className="stat" key={t}><h2>{t}</h2><p>{d}</p><button disabled>Not available yet</button></article>)}</div></>}
+ {page==='settings'&&<><div className="page-heading"><h1>Profile settings</h1><p>Account authentication is not connected yet. No profile data is saved.</p></div><section className="panel profile"><div className="avatar">BNB</div><h2>Manage profile</h2><fieldset disabled><label>Profile photo<input type="file" accept="image/*"/></label><label>Full name<input placeholder="Your name"/></label><label>Email<input type="email" placeholder="you@example.com"/></label><label>Phone<input type="tel" placeholder="Phone number"/></label><button>Save changes</button></fieldset><button className="primary" onClick={()=>setShowAuth(true)}>Sign in</button></section></>}
+ </main><footer><div className="footer-grid"><div><Brand/><p>Practical learning for the next generation of developers.</p><a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">Board N Byte ↗</a></div><div><h3>Learn</h3><a href="#projects">Project library</a><a href="#dashboard">Dashboard</a><a href="#rewards">XP &amp; Rewards</a></div><div><h3>Explore</h3><a href="#premium">Premium projects</a><a href="#subscriptions">Subscriptions</a><a href="#settings">Profile settings</a></div><div><h3>Connect</h3><p>Contact email and official LinkedIn link will be added once confirmed.</p></div></div><div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved.</div></footer></div>
+ {showAuth&&<div className="overlay" onClick={()=>setShowAuth(false)}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={e=>e.stopPropagation()}><button className="close" autoFocus onClick={()=>setShowAuth(false)} aria-label="Close">×</button><Brand/><h2 id="auth-title">Sign in to BNB Learning</h2><p>Secure account integration is in development. No credentials are collected in this preview.</p><button disabled>Continue with Google</button><button disabled>Continue with GitHub</button><button className="primary" onClick={()=>setShowAuth(false)}>Continue exploring</button></section></div>}</>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

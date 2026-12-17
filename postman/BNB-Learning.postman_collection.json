@@ -40,6 +40,10 @@
     {
       "key": "proofToken",
       "value": ""
+    },
+    {
+      "key": "runtimeTaskId",
+      "value": ""
     }
   ],
   "item": [
@@ -374,7 +378,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
-                  "if(pm.response.code===200){const phases=pm.response.json().data.version.phases;const task=phases.flatMap(p=>p.tasks)[0];if(task)pm.collectionVariables.set('taskId',task.id);}"
+                  "if(pm.response.code===200){const phases=pm.response.json().data.version.phases;const task=phases.flatMap(p=>p.tasks)[0];if(task)pm.collectionVariables.set('taskId',task.id);}",
+                  "if(pm.response.code===200){const tasks=pm.response.json().data.version.phases.flatMap(p=>p.tasks);if(tasks[1])pm.collectionVariables.set('runtimeTaskId',tasks[1].id);}"
                 ]
               }
             }
@@ -488,6 +493,40 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/dashboard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Runtime verification",
+      "description": "Verify Todo setup first. Runtime is disabled by default; only run after configuring the isolated worker and budget. Submit the latest commit and poll the task until terminal status.",
+      "item": [
+        {
+          "name": "Submit runtime job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{runtimeTaskId}}/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repositoryUrl\": \"{{repositoryUrl}}\",\n  \"commitSha\": \"{{commitSha}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Poll runtime task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{runtimeTaskId}}"
           }
         }
       ]

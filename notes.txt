@@ -64,3 +64,13 @@ Phase 3/4 - Catalog and enrollment
 - Premium enrollment is blocked on the server until subscription entitlements are implemented.
 - My Projects shows the enrolled roadmap. Task instructions and completion are still gated until the learning and verification engine is ready.
 - The homepage demo remains independent from real learning progress.
+
+Phase 5 - Learning workspace
+- Catalog and enrollment passed GitHub CI and were merged into main.
+- I added a project workspace with phase navigation, task instructions and potential XP/credits.
+- Start project opens the enrolled workspace. Continue on the dashboard opens the same pinned curriculum.
+- GET /api/v1/enrollments/:id/tasks/:taskId only returns tasks from my enrolled version, after checking my login and access tier.
+- I expanded the fresh Todo and Notes seed instructions with steps and expected outcomes. Existing published versions are preserved.
+- No green tick or XP/credit is granted for reading instructions. The verify button stays disabled until the actual checker is connected.
+- Postman captures the enrollment ID and first task ID from earlier requests. CI checks privacy and prevents cross-project task access.
+- Next: GitHub evidence, isolated runtime verification, persistent task completion and rewards.

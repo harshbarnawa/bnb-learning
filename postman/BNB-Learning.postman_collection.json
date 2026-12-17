@@ -24,6 +24,10 @@
     {
       "key": "enrollmentId",
       "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
     }
   ],
   "item": [
@@ -350,7 +354,38 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const phases=pm.response.json().data.version.phases;const task=phases.flatMap(p=>p.tasks)[0];if(task)pm.collectionVariables.set('taskId',task.id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read selected task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Unverified tasks do not grant completion',()=>pm.expect(pm.response.json().data.verificationStatus).to.eql('NOT_VERIFIED'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Premium lock",

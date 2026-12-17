@@ -1,0 +1,28 @@
+BNB LEARNING - MY DEV NOTES
+
+Goal: Learn coding by building projects. Not just watching tutorials.
+
+Phase 1 - Foundation
+- I kept frontend, backend and shared packages in one repo (monorepo).
+- React + TypeScript + Vite for frontend. Mint green theme, light/dark mode.
+- Express for REST API. Current endpoint: GET /api/v1/health.
+- PostgreSQL stores users, project versions, phases, tasks and credits.
+- Prisma helps me work with PostgreSQL using TypeScript.
+- Project versions keep older student progress safe when admin publishes updates.
+- Credit rules: basic 1, intermediate 2, advanced/premium 5 per eligible verified task.
+- XP is separate from redeemable credits. Never award twice for the same task.
+- GitHub Actions checks tests, builds and Prisma schema. First CI passed.
+
+Hosting
+- Vercel for frontend; Render planned for API and isolated worker.
+- PostgreSQL stores data; Redis + BullMQ will handle verification jobs.
+- Never put database credentials or API secrets in frontend code or GitHub.
+
+Local learning
+- Docker Compose starts PostgreSQL and Redis.
+- Prisma Studio is like a visual table viewer. pgAdmin is useful for learning SQL.
+- Postman is for checking API requests and responses.
+- See docs/local-development.md for commands.
+- Current Postman collection only tests implemented API routes. Add new requests as features are built.
+
+Pending: actual database migration, auth, live catalog, verification, rewards, admin and payments.

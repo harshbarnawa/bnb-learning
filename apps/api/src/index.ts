@@ -136,7 +136,8 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  return res.json({data:{...row,version:{...row.version,phases}}});
 });
 // Task instructions are scoped to the authenticated student's pinned curriculum.
-async function verificationContext(enrollmentId:string,taskId:string,userId:string){
+async function verificationContext(enrollmentId:string|string[],taskId:string|string[],userId:string){
+ if(typeof enrollmentId!=='string'||typeof taskId!=='string')throw new VerificationError(400,'INVALID_ID','Invalid enrollment or task ID.');
  const enrollment=await db.enrollment.findFirst({where:{id:enrollmentId,userId},include:{version:true,project:true}});
  if(!enrollment||enrollment.projectId!==enrollment.version.projectId)throw new VerificationError(404,'NOT_FOUND','Enrollment not found.');
  if(enrollment.version.accessTier!=='FREE')throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');

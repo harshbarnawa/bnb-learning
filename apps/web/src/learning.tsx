@@ -1,10 +1,33 @@
 import {useEffect,useState} from 'react';
+import type {FormEvent} from 'react';
 import {api} from './account';
 
-type TaskSummary={id:string;title:string;position:number;xp:number};
-type Phase={id:string;title:string;position:number;tasks:TaskSummary[]};
+type TaskSummary={id:string;title:string;position:number;xp:number;verified:boolean};
+type Phase={id:string;title:string;position:number;completed:boolean;tasks:TaskSummary[]};
 type Roadmap={id:string;project:{title:string;slug:string};version:{number:number;phases:Phase[]}};
-type TaskDetail={id:string;title:string;instructions:string;phase:{title:string;position:number};xp:number;potentialCredits:number;verificationStatus:'NOT_VERIFIED';verificationAvailable:boolean};
+type Proof={token:string;repositoryFullName:string|null};
+type Completion={commitSha:string;xp:number;credits:number;verifiedAt:string};
+type TaskDetail={id:string;title:string;instructions:string;phase:{title:string;position:number};xp:number;potentialCredits:number;verificationStatus:'NOT_VERIFIED'|'VERIFIED';verificationAvailable:boolean;proof:Proof|null;completion:Completion|null};
+
+function VerificationPanel({task,base,onVerified}:{task:TaskDetail;base:string;onVerified:()=>void}){
+ const [proof,setProof]=useState(task.proof),[repo,setRepo]=useState(task.proof?.repositoryFullName?'https://github.com/'+task.proof.repositoryFullName:''),[sha,setSha]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ if(task.verificationStatus==='VERIFIED'&&task.completion)return <div className="verification-panel verification-success"><h3>✓ Task verified</h3><p>Repository setup evidence passed. Earned {task.completion.xp} XP and {task.completion.credits} {task.completion.credits===1?'credit':'credits'}.</p><small>Commit: {task.completion.commitSha.slice(0,12)} · {new Date(task.completion.verifiedAt).toLocaleDateString()}</small></div>;
+ if(!task.verificationAvailable)return <div className="verification-panel"><h3>Verify your work</h3><p>This task does not have an automatic checker yet. Reading instructions cannot complete it.</p><button disabled>Verify task</button></div>;
+ const path=base+'/tasks/'+encodeURIComponent(task.id);
+ async function generate(){setBusy(true);setError('');try{setProof(await api<Proof>(path+'/proof','POST'))}catch(e){setError(e instanceof Error?e.message:'Could not generate proof.')}finally{setBusy(false)}}
+ async function verify(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await api(path+'/verify','POST',{repositoryUrl:repo,commitSha:sha.trim()});onVerified()}catch(e){setError(e instanceof Error?e.message:'Verification failed.')}finally{setBusy(false)}}
+ return <div className="verification-panel">
+  <h3>Verify project setup</h3><p>BNB checks committed starter files and your enrollment proof at the latest default-branch commit. This check does not run your code.</p>
+  {!proof?<button className="primary" disabled={busy} onClick={()=>void generate()}>{busy?'Generating…':'Generate repository proof'}</button>:<form className="account-form" onSubmit={verify}>
+   <label>1. Create .bnb-verification in your project root and paste this proof<input readOnly value={proof.token} onFocus={e=>e.currentTarget.select()} aria-label="Enrollment proof token"/></label>
+   <small>Commit and push the proof with your project files. The token is intended to be public; do not include passwords or API keys.</small>
+   <label>2. Public GitHub repository URL<input required type="url" value={repo} onChange={e=>setRepo(e.target.value)} placeholder="https://github.com/username/todo-app"/></label>
+   <label>3. Latest full commit SHA<input required pattern="[a-fA-F0-9]{40}" maxLength={40} value={sha} onChange={e=>setSha(e.target.value)} placeholder="40-character SHA"/></label>
+   <small>Run git rev-parse HEAD after pushing the default branch.</small>
+   <button className="primary" disabled={busy}>{busy?'Checking GitHub…':'Verify task'}</button>
+  </form>}{error&&<p role="alert">{error}</p>}
+ </div>;
+}
 
 export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  const [roadmap,setRoadmap]=useState<Roadmap|null>(null),[roadmapError,setRoadmapError]=useState(''),[selected,setSelected]=useState(''),[detail,setDetail]=useState<TaskDetail|null>(null),[taskError,setTaskError]=useState(''),[retry,setRetry]=useState(0),[roadmapRetry,setRoadmapRetry]=useState(0);
@@ -23,25 +46,27 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
   return()=>{active=false};
  },[base,selected,retry]);
  const tasks=roadmap?.version.phases.flatMap(p=>p.tasks)??[];
+ const totalVerified=tasks.filter(t=>t.verified).length;
+ function refreshVerified(){setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}
  const index=tasks.findIndex(t=>t.id===selected);
  const current=detail?.id===selected?detail:null;
  return <>
   <a href="#dashboard" className="text-link">← My projects</a>
   {roadmapError?<section className="panel" role="alert"><p>{roadmapError}</p><button onClick={()=>setRoadmapRetry(n=>n+1)}>Retry</button></section>:!roadmap?<p role="status">Loading your project…</p>:<>
-   <div className="page-heading learning-heading"><h1>{roadmap.project.title}</h1><p>{roadmap.version.phases.length} phases · {tasks.length} tasks · Curriculum {roadmap.version.number}</p></div>
+   <div className="page-heading learning-heading"><h1>{roadmap.project.title}</h1><p>{roadmap.version.phases.length} phases · {totalVerified}/{tasks.length} verified · Curriculum {roadmap.version.number}</p></div>
    {!tasks.length?<section className="panel"><p>This curriculum does not contain tasks yet.</p></section>:<div className="learning-layout">
     <aside className="learning-outline" aria-label="Project phases">
      <h2>Project roadmap</h2>
      {roadmap.version.phases.map(p=><div className="learning-phase" key={p.id}>
-      <h3>Phase {p.position} · {p.title}</h3>
-      {p.tasks.map(t=><button key={t.id} className={'learning-task'+(selected===t.id?' selected':'')} aria-current={selected===t.id?'step':undefined} onClick={()=>setSelected(t.id)}><span aria-hidden="true" className="task-indicator">○</span><span>{t.title}</span></button>)}
+      <h3>{p.completed?'✓ ':''}Phase {p.position} · {p.title}</h3>
+      {p.tasks.map(t=><button key={t.id} className={'learning-task'+(selected===t.id?' selected':'')} aria-current={selected===t.id?'step':undefined} onClick={()=>setSelected(t.id)}><span aria-hidden="true" className={'task-indicator'+(t.verified?' verified':'')}>{t.verified?'✓':'○'}</span><span>{t.title}{t.verified&&<span className="sr-only"> (verified)</span>}</span></button>)}
      </div>)}
     </aside>
     <section className="learning-content" aria-label="Task instructions">
      {taskError?<div role="alert"><p>{taskError}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:!current?<p role="status">Loading task…</p>:<>
-      <div className="learning-task-header"><small>Phase {current.phase.position} · Task {index+1} of {tasks.length}</small><h2>{current.title}</h2><div className="tags"><span>Not verified</span><span>+{current.xp} XP</span><span>+{current.potentialCredits} {current.potentialCredits===1?'credit':'credits'}</span></div></div>
+      <div className="learning-task-header"><small>Phase {current.phase.position} · Task {index+1} of {tasks.length}</small><h2>{current.title}</h2><div className="tags"><span>{current.verificationStatus==='VERIFIED'?'✓ Verified':'Not verified'}</span><span>+{current.xp} XP</span><span>+{current.potentialCredits} {current.potentialCredits===1?'credit':'credits'}</span></div></div>
       <div className="learning-instructions"><h3>What to build</h3><p>{current.instructions}</p></div>
-      <div className="verification-panel"><h3>Verify your work</h3><p>Automatic task verification is not available yet. Reading instructions does not complete this task or award rewards.</p><button disabled>Verify task</button></div>
+      <VerificationPanel key={current.id} task={current} base={base} onVerified={refreshVerified}/>
       <div className="learning-navigation"><button disabled={index<=0} onClick={()=>setSelected(tasks[index-1].id)}>← Previous task</button><button className="primary" disabled={index<0||index===tasks.length-1} onClick={()=>setSelected(tasks[index+1].id)}>Next task →</button></div>
      </>}
     </section>

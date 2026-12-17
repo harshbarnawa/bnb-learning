@@ -56,3 +56,11 @@ Phase 2 - Accounts
 - Dashboard reads enrollment count and credits from PostgreSQL; XP and streaks wait for verification.
 - The local Vite proxy forwards /api requests to Express. Production API hosting and email verification are still pending.
 - CI now uses disposable PostgreSQL for account lifecycle tests. Postman has the same API flow.
+
+Phase 3/4 - Catalog and enrollment
+- I fetch published modules and projects from PostgreSQL instead of hardcoding the learning catalog.
+- I added a repeatable starter seed that never overwrites published versions.
+- Enrollment is tied to the logged-in user and a fixed project version. Repeated enrollment returns the same record.
+- Premium enrollment is blocked on the server until subscription entitlements are implemented.
+- My Projects shows the enrolled roadmap. Task instructions and completion are still gated until the learning and verification engine is ready.
+- The homepage demo remains independent from real learning progress.

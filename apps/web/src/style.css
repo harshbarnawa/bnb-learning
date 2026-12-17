@@ -44,3 +44,25 @@ footer .brand-dot { color: var(--bnb-mint); }
 .footer-bottom { border-top-color: var(--bnb-footer-border); }
 
 .account-chip{display:flex;align-items:center;gap:9px;font-size:.86rem;font-weight:700;min-width:0}.account-chip span:not(.initials){max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.account-avatar{width:38px;height:38px;object-fit:cover;border-radius:50%;flex-shrink:0}.initials{display:grid;place-items:center;background:var(--bnb-soft-green);color:var(--bnb-accent-text);font-weight:800}.profile-header{display:flex;align-items:center;gap:16px}.profile-header .account-avatar{width:64px;height:64px}.account-form{display:grid;gap:13px}.account-form label{display:grid;gap:5px;font-size:.9rem}.account-form input[readonly]{background:var(--bnb-neutral)}.auth-modal{max-height:90vh;overflow:auto}.profile .account-form{margin-top:20px}.account-form p{margin:0}@media(max-width:760px){.account-chip{margin-left:auto}.account-chip span:not(.initials){display:none}}
+
+/* Learning workspace: separate the outline, task instructions and verification. */
+.learning-heading{margin-top:18px;margin-bottom:22px}
+.learning-layout{display:grid;grid-template-columns:minmax(205px,260px) minmax(0,1fr);align-items:start;gap:20px}
+.learning-outline,.learning-content{background:var(--bnb-surface);border:1px solid var(--bnb-border);border-radius:var(--bnb-radius);padding:18px;min-width:0}
+.learning-outline h2{font-size:1.1rem;margin-bottom:17px}
+.learning-phase{padding:14px 0 8px;border-top:1px solid var(--bnb-border)}
+.learning-phase h3{font-size:.77rem;letter-spacing:0;color:var(--bnb-muted);line-height:1.4;margin:0 0 7px}
+.learning-task{display:flex;text-align:left;align-items:flex-start;gap:8px;width:100%;border:1px solid transparent;background:transparent;border-radius:8px;font-weight:500;font-size:.87rem;line-height:1.4;padding:9px 8px;margin:2px 0}
+.learning-task.selected{background:var(--bnb-active);border-color:var(--bnb-border);color:var(--bnb-accent-text);font-weight:700}
+.task-indicator{line-height:1.4;color:var(--bnb-muted);flex-shrink:0}
+.learning-content{padding:26px}
+.learning-task-header h2{margin:7px 0 14px;overflow-wrap:anywhere}
+.learning-instructions{padding:24px 0}
+.learning-instructions p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;margin-bottom:0;color:var(--bnb-ink)}
+.verification-panel{background:var(--bnb-neutral);border:1px solid var(--bnb-border);padding:16px;border-radius:10px}
+.verification-panel p{font-size:.88rem}
+.learning-navigation{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:24px}
+.enrollment-list .task-row{gap:12px;padding:14px 0}
+.enrollment-list p{margin:5px 0 0}
+@media(max-width:1000px){.learning-layout{grid-template-columns:1fr}.learning-outline{max-height:360px;overflow:auto}}
+@media(max-width:760px){.learning-content{padding:18px}.learning-outline{padding:14px}.learning-navigation button{white-space:normal}.enrollment-list .primary{padding:8px 10px;font-size:.8rem}}

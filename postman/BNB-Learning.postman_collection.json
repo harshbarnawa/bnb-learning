@@ -20,6 +20,10 @@
     {
       "key": "testPassword",
       "value": "local-test-password-123456"
+    },
+    {
+      "key": "enrollmentId",
+      "value": ""
     }
   ],
   "item": [
@@ -286,6 +290,86 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "Published modules",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/modules"
+          }
+        },
+        {
+          "name": "Published projects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/projects"
+          }
+        },
+        {
+          "name": "Enroll in Todo (sign in first)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/todo/enroll"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('enrollmentId',pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My enrollments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/enrollments"
+          }
+        },
+        {
+          "name": "My roadmap",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}"
+          }
+        },
+        {
+          "name": "Premium lock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/store/enroll"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 403',()=>pm.response.to.have.status(403));"
                 ]
               }
             }

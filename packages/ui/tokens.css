@@ -1,1 +1,28 @@
-:root{--bnb-mint:#28e88e;--bnb-accent-text:#087344;--bnb-ink:#111713;--bnb-bg:#eefdf6;--bnb-surface:#fff;--bnb-border:#d8e8df;--bnb-muted:#52665b;--bnb-radius:14px;color-scheme:light;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}:focus-visible{outline:3px solid #0a8950;outline-offset:3px}
+:root {
+  /* Single source of truth for the light-only BNB palette. */
+  --bnb-mint: #28e88e;
+  --bnb-green: #0e9d5c;
+  --bnb-accent-text: #087344;
+  --bnb-dark-green: #13291e;
+  --bnb-on-accent: #062a18;
+  --bnb-ink: #111713;
+  --bnb-muted: #52665b;
+  --bnb-bg: #eefdf6;
+  --bnb-soft-green: #e4f8ec;
+  --bnb-active: #e2faed;
+  --bnb-surface: #ffffff;
+  --bnb-canvas: #f7faf8;
+  --bnb-neutral: #f4f6f5;
+  --bnb-border: #d8e8df;
+  --bnb-border-strong: #cfded5;
+  --bnb-line: #ecf1ed;
+  --bnb-danger-soft: #f1a5a5;
+  --bnb-warning-soft: #efce7c;
+  --bnb-success-soft: #38d991;
+  --bnb-overlay: #10251e66;
+  --bnb-shadow: #10251e33;
+  --bnb-radius: 14px;
+  color-scheme: light;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+:focus-visible { outline: 3px solid var(--bnb-accent-text); outline-offset: 3px; }

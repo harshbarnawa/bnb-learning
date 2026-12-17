@@ -24,9 +24,23 @@ model User {
   id String @id @default(uuid())
   email String @unique
   username String @unique
+  name String @default("")
+  phone String?
+  avatarUrl String?
+  passwordHash String?
+  sessions Session[]
   createdAt DateTime @default(now())
   enrollments Enrollment[]
   credits CreditEvent[]
+}
+model Session {
+  id String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId])
+  @@index([expiresAt])
 }
 model LearningModule {
   id String @id @default(uuid())

@@ -7,24 +7,28 @@ type Phase={id:string;title:string;position:number;completed:boolean;tasks:TaskS
 type Roadmap={id:string;project:{title:string;slug:string};version:{number:number;phases:Phase[]}};
 type Proof={token:string;repositoryFullName:string|null};
 type Completion={commitSha:string;xp:number;credits:number;verifiedAt:string};
-type TaskDetail={id:string;title:string;instructions:string;phase:{title:string;position:number};xp:number;potentialCredits:number;verificationStatus:'NOT_VERIFIED'|'VERIFIED';verificationAvailable:boolean;proof:Proof|null;completion:Completion|null};
+type RuntimeJob={id:string;state:'QUEUED'|'RUNNING'|'PASSED'|'FAILED'|'ERROR';message:string;commitSha:string};
+type TaskDetail={id:string;title:string;instructions:string;phase:{title:string;position:number};xp:number;potentialCredits:number;verificationStatus:'NOT_VERIFIED'|'VERIFIED';verificationAvailable:boolean;verificationKind:'GITHUB_STATIC'|'VITE_RUNTIME'|null;verificationReason:string|null;runtimeJob:RuntimeJob|null;proof:Proof|null;completion:Completion|null};
 
 function VerificationPanel({task,base,onVerified}:{task:TaskDetail;base:string;onVerified:()=>void}){
  const [proof,setProof]=useState(task.proof),[repo,setRepo]=useState(task.proof?.repositoryFullName?'https://github.com/'+task.proof.repositoryFullName:''),[sha,setSha]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- if(task.verificationStatus==='VERIFIED'&&task.completion)return <div className="verification-panel verification-success"><h3>✓ Task verified</h3><p>Repository setup evidence passed. Earned {task.completion.xp} XP and {task.completion.credits} {task.completion.credits===1?'credit':'credits'}.</p><small>Commit: {task.completion.commitSha.slice(0,12)} · {new Date(task.completion.verifiedAt).toLocaleDateString()}</small></div>;
- if(!task.verificationAvailable)return <div className="verification-panel"><h3>Verify your work</h3><p>This task does not have an automatic checker yet. Reading instructions cannot complete it.</p><button disabled>Verify task</button></div>;
+ if(task.verificationStatus==='VERIFIED'&&task.completion)return <div className="verification-panel verification-success"><h3>✓ Task verified</h3><p>{task.verificationKind==='VITE_RUNTIME'?'Dependency installation, build and HTTP checks passed.':'Repository setup evidence passed.'} Earned {task.completion.xp} XP and {task.completion.credits} {task.completion.credits===1?'credit':'credits'}.</p><small>Commit: {task.completion.commitSha.slice(0,12)} · {new Date(task.completion.verifiedAt).toLocaleDateString()}</small></div>;
+ const runtime=task.verificationKind==='VITE_RUNTIME';
+ const job=task.runtimeJob;
+ if(job&&(job.state==='QUEUED'||job.state==='RUNNING'))return <div className="verification-panel" role="status"><h3>{job.state==='QUEUED'?'Verification queued':'Verification running'}</h3><p>{job.message}</p><small>Commit {job.commitSha.slice(0,12)} · You can continue reading while this check runs.</small></div>;
+ if(!task.verificationAvailable)return <div className="verification-panel"><h3>Verify your work</h3><p>{task.verificationReason??'This task does not have an automatic checker yet. Reading instructions cannot complete it.'}</p><button disabled>Verify task</button></div>;
  const path=base+'/tasks/'+encodeURIComponent(task.id);
  async function generate(){setBusy(true);setError('');try{setProof(await api<Proof>(path+'/proof','POST'))}catch(e){setError(e instanceof Error?e.message:'Could not generate proof.')}finally{setBusy(false)}}
  async function verify(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await api(path+'/verify','POST',{repositoryUrl:repo,commitSha:sha.trim()});onVerified()}catch(e){setError(e instanceof Error?e.message:'Verification failed.')}finally{setBusy(false)}}
  return <div className="verification-panel">
-  <h3>Verify project setup</h3><p>BNB checks committed starter files and your enrollment proof at the latest default-branch commit. This check does not run your code.</p>
-  {!proof?<button className="primary" disabled={busy} onClick={()=>void generate()}>{busy?'Generating…':'Generate repository proof'}</button>:<form className="account-form" onSubmit={verify}>
-   <label>1. Create .bnb-verification in your project root and paste this proof<input readOnly value={proof.token} onFocus={e=>e.currentTarget.select()} aria-label="Enrollment proof token"/></label>
-   <small>Commit and push the proof with your project files. The token is intended to be public; do not include passwords or API keys.</small>
-   <label>2. Public GitHub repository URL<input required type="url" value={repo} onChange={e=>setRepo(e.target.value)} placeholder="https://github.com/username/todo-app"/></label>
-   <label>3. Latest full commit SHA<input required pattern="[a-fA-F0-9]{40}" maxLength={40} value={sha} onChange={e=>setSha(e.target.value)} placeholder="40-character SHA"/></label>
+  <h3>{runtime?'Verify installation and server':'Verify project setup'}</h3><p>{runtime?'BNB checks npm ci, the Vite build and the development server in an isolated environment. Commit package-lock.json before submitting.':'BNB checks committed starter files and your enrollment proof at the latest default-branch commit. This check does not run your code.'}</p>{job&&(job.state==='FAILED'||job.state==='ERROR')&&<p role="alert">{job.message}</p>}
+  {!proof?<button className="primary" disabled={busy||runtime} onClick={()=>void generate()}>{busy?'Generating…':'Generate repository proof'}</button>:<form className="account-form" onSubmit={verify}>
+   {!runtime&&<><label>1. Create .bnb-verification in your project root and paste this proof<input readOnly value={proof.token} onFocus={e=>e.currentTarget.select()} aria-label="Enrollment proof token"/></label>
+   <small>Commit and push the proof with your project files. The token is intended to be public; do not include passwords or API keys.</small></>}
+   <label>{runtime?'Linked GitHub repository URL':'2. Public GitHub repository URL'}<input required type="url" value={repo} onChange={e=>setRepo(e.target.value)} placeholder="https://github.com/username/todo-app"/></label>
+   <label>{runtime?'Latest full commit SHA':'3. Latest full commit SHA'}<input required pattern="[a-fA-F0-9]{40}" maxLength={40} value={sha} onChange={e=>setSha(e.target.value)} placeholder="40-character SHA"/></label>
    <small>Run git rev-parse HEAD after pushing the default branch.</small>
-   <button className="primary" disabled={busy}>{busy?'Checking GitHub…':'Verify task'}</button>
+   <button className="primary" disabled={busy}>{busy?'Checking GitHub…':runtime?'Run verification':'Verify task'}</button>
   </form>}{error&&<p role="alert">{error}</p>}
  </div>;
 }
@@ -45,6 +49,26 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
   .catch(e=>{if(active)setTaskError(e instanceof Error?e.message:'Could not load task.')});
   return()=>{active=false};
  },[base,selected,retry]);
+ const jobState=detail?.runtimeJob?.state;
+ useEffect(()=>{
+  if(!selected||(jobState!=='QUEUED'&&jobState!=='RUNNING'))return;
+  let active=true,inFlight=false;
+  const poll=async()=>{
+   if(inFlight)return;inFlight=true;
+   try{
+    const next=await api<TaskDetail>(base+'/tasks/'+encodeURIComponent(selected));
+    if(!active)return;
+    setDetail(next);
+    if(next.verificationStatus==='VERIFIED'){
+     const updated=await api<Roadmap>(base);
+     if(active)setRoadmap(updated);
+    }
+   }catch{/* A temporary network error must not turn a pending job into a failed result. */}
+   finally{inFlight=false}
+  };
+  const timer=window.setInterval(()=>void poll(),4000);
+  return()=>{active=false;window.clearInterval(timer)};
+ },[base,selected,jobState]);
  const tasks=roadmap?.version.phases.flatMap(p=>p.tasks)??[];
  const totalVerified=tasks.filter(t=>t.verified).length;
  function refreshVerified(){setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}

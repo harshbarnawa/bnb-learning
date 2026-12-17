@@ -92,6 +92,7 @@ model Task {
   xp Int @default(0)
   eligible Boolean @default(true)
   completions TaskCompletion[]
+  runtimeJobs RuntimeJob[]
   @@unique([phaseId,position])
   @@unique([phaseId,logicalKey])
 }
@@ -106,6 +107,7 @@ model Enrollment {
   createdAt DateTime @default(now())
   proof RepositoryProof?
   completions TaskCompletion[]
+  runtimeJobs RuntimeJob[]
   @@unique([userId,projectId])
 }
 model CreditEvent {
@@ -140,4 +142,31 @@ model TaskCompletion {
   @@unique([enrollmentId,taskId])
   @@index([taskId])
   @@index([verifiedAt])
+}
+
+enum RuntimeJobState {
+  QUEUED
+  RUNNING
+  PASSED
+  FAILED
+  ERROR
+}
+model RuntimeJob {
+  id String @id @default(uuid())
+  enrollmentId String
+  enrollment Enrollment @relation(fields:[enrollmentId],references:[id],onDelete:Cascade)
+  taskId String
+  task Task @relation(fields:[taskId],references:[id],onDelete:Restrict)
+  repositoryId String
+  repositoryFullName String
+  commitSha String
+  state RuntimeJobState @default(QUEUED)
+  activeKey String? @unique
+  leaseToken String?
+  leaseExpiresAt DateTime?
+  message String @default("Waiting for the verification worker.")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([state,createdAt])
+  @@index([enrollmentId,taskId,createdAt])
 }

@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
+import {runtimeEnabled,hasRuntimeChecker,publicJobSelect,queueRuntimeJob,expireRuntimeJobs} from './runtime-queue.ts';
 
 const db = new PrismaClient();
 const app = express();
@@ -143,17 +144,20 @@ async function verificationContext(enrollmentId:string|string[],taskId:string|st
  if(enrollment.version.accessTier!=='FREE')throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  const task=await db.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
  if(!task)throw new VerificationError(404,'NOT_FOUND','Task not found in your project.');
- return {enrollment,task,available:hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey)};
+ return {enrollment,task,available:hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey),runtime:hasRuntimeChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey)};
 }
 const completionSelect={commitSha:true,xp:true,credits:true,verifiedAt:true} as const;
 app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
- const {enrollment,task,available}=await verificationContext(req.params.id,req.params.taskId,user.id);
- const [completion,proof]=await Promise.all([
+ const {enrollment,task,available,runtime}=await verificationContext(req.params.id,req.params.taskId,user.id);
+ if(runtime)await expireRuntimeJobs(db);
+ const [completion,proof,prerequisite,runtimeJob]=await Promise.all([
   db.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:enrollment.id,taskId:task.id}},select:completionSelect}),
-  available?db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id},select:{token:true,repositoryFullName:true}}):null
+  available||runtime?db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id},select:{token:true,repositoryFullName:true}}):null,
+  runtime?db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{phaseId:task.phaseId,logicalKey:'setup'}},select:{id:true}}):null,
+  runtime?db.runtimeJob.findFirst({where:{enrollmentId:enrollment.id,taskId:task.id},orderBy:{createdAt:'desc'},select:publicJobSelect}):null
  ]);
- return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available,verificationKind:available?'GITHUB_STATIC':null,proof,completion}});
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify Initialize React first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
 });
 app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -164,14 +168,23 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
 const verifyLimit=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many verification attempts. Try again later.')}});
 app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
- const {enrollment,task,available}=await verificationContext(req.params.id,req.params.taskId,user.id);
- if(!available)return fail(res,409,'CHECK_UNAVAILABLE','This task does not have a verification checker yet.');
+ const {enrollment,task,available,runtime}=await verificationContext(req.params.id,req.params.taskId,user.id);
+ if(!available&&!runtime)return fail(res,409,'CHECK_UNAVAILABLE','This task does not have a verification checker yet.');
  const existing=await db.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:enrollment.id,taskId:task.id}},select:completionSelect});
  if(existing)return res.json({data:{status:'VERIFIED',alreadyVerified:true,completion:existing}});
+ if(runtime){
+  if(!runtimeEnabled())return fail(res,503,'RUNTIME_DISABLED','Runtime verification is not enabled yet.');
+  const prerequisite=await db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{phaseId:task.phaseId,logicalKey:'setup'}}});
+  if(!prerequisite)return fail(res,409,'PREREQUISITE_REQUIRED','Verify Initialize React first.');
+  await expireRuntimeJobs(db);
+  const pending=await db.runtimeJob.findUnique({where:{activeKey:enrollment.id+':'+task.id},select:publicJobSelect});
+  if(pending)return res.status(202).json({data:{status:pending.state,job:pending}});
+ }
  const submission=parseSubmission(req.body);
  const proof=await db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id}});
  if(!proof)return fail(res,409,'PROOF_REQUIRED','Generate your repository proof first.');
  const evidence=await verifyGithubEvidence(submission,proof.token);
+ if(runtime){const job=await queueRuntimeJob(db,user.id,enrollment.id,task.id,evidence);return res.status(202).json({data:{status:job.state,job}});}
  try{
   const result=await recordCompletion(db,user.id,enrollment.id,task.id,proof.token,evidence);
   const {commitSha,xp,credits,verifiedAt}=result.completion;

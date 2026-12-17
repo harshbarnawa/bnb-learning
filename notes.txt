@@ -35,3 +35,10 @@ Home redesign
 - I added pages for dashboard, projects, rewards, subscriptions, premium and profile settings.
 - Auth and billing are not connected yet; no fake logins or payments.
 - Footer groups links by Learn, Explore and Connect; exact contact email and LinkedIn URL are pending.
+
+UI cleanup
+- I keep all shared UI colors in packages/ui/tokens.css. Components use CSS variables, not separate color values.
+- Light mode only. Mint for accents, dark green for contrast, and neutral grey for separation.
+- I removed repeated homepage cards and kept a compact hero, interactive playground and account section.
+- I hide private dashboard and settings from guests, including direct hash navigation. Actual API authorization must be enforced when auth is implemented.
+- The logo uses its full image bounds and object-fit contain so it is not cropped.

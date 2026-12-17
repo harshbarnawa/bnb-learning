@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PrismaClient} from '@prisma/client';
 import {recordCompletion} from '../../apps/api/src/verification.ts';
+import {queueRuntimeJob,claimRuntimeJob,finishRuntimeJob,expireRuntimeJobs} from '../../apps/api/src/runtime-queue.ts';
 const base='http://127.0.0.1:4000/api/v1';
 async function call(path,method='GET',body,cookie=''){
  const r=await fetch(base+path,{method,headers:{'x-bnb-request':'1',...(cookie?{cookie}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -69,5 +70,33 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
   const otherProof=await call('/enrollments/'+other.data.data.id+'/tasks/'+taskId+'/proof','POST',undefined,cb);
   await assert.rejects(recordCompletion(db,b.data.data.id,other.data.data.id,taskId,otherProof.data.data.token,evidence),{code:'P2002'});
   assert.equal((await call('/dashboard','GET',undefined,cb)).data.data.credits,0);
+  // Runtime jobs use real PostgreSQL; provider calls are mocked in the runner unit tests.
+  const runtimeTask=own.data.data.version.phases[0].tasks[1].id;
+  const runtimePath='/enrollments/'+enrollmentId+'/tasks/'+runtimeTask;
+  const taskDetail=await call(runtimePath,'GET',undefined,ca);
+  assert.equal(taskDetail.data.data.verificationKind,'VITE_RUNTIME');
+  assert.equal(taskDetail.data.data.verificationAvailable,false); // CI never enables paid sandbox execution
+  assert.equal((await call(runtimePath+'/verify','POST',{},ca)).r.status,503);
+  await assert.rejects(queueRuntimeJob(db,b.data.data.id,other.data.data.id,runtimeTask,evidence),{code:'PREREQUISITE_REQUIRED'});
+  await assert.rejects(queueRuntimeJob(db,a.data.data.id,enrollmentId,runtimeTask,{...evidence,repositoryId:'other'}),{code:'REPOSITORY_LOCKED'});
+  const submitted=await Promise.all([1,2].map(()=>queueRuntimeJob(db,a.data.data.id,enrollmentId,runtimeTask,evidence)));
+  assert.equal(submitted[0].id,submitted[1].id);
+  const job=await claimRuntimeJob(db);assert.equal(job.id,submitted[0].id);assert.equal(job.state,'RUNNING');
+  assert.equal(await claimRuntimeJob(db),null);
+  assert.equal(await finishRuntimeJob(db,job.id,'wrong-lease',{state:'PASSED',message:'Invalid lease'}),false);
+  assert.equal(await finishRuntimeJob(db,job.id,job.leaseToken,{state:'FAILED',message:'Build failed'}),true);
+  assert.equal((await call('/dashboard','GET',undefined,ca)).data.data.credits,1);
+  const second=await queueRuntimeJob(db,a.data.data.id,enrollmentId,runtimeTask,evidence);
+  const lease=await claimRuntimeJob(db);assert.equal(lease.id,second.id);
+  await db.runtimeJob.update({where:{id:lease.id},data:{leaseExpiresAt:new Date(Date.now()-1000)}});
+  await expireRuntimeJobs(db);assert.equal(await finishRuntimeJob(db,lease.id,lease.leaseToken,{state:'PASSED',message:'Expired'}),false);
+  const third=await queueRuntimeJob(db,a.data.data.id,enrollmentId,runtimeTask,evidence);
+  const finalJob=await claimRuntimeJob(db);assert.equal(finalJob.id,third.id);
+  assert.equal(await finishRuntimeJob(db,finalJob.id,finalJob.leaseToken,{state:'PASSED',message:'Trusted fixture passed'}),true);
+  assert.equal(await finishRuntimeJob(db,finalJob.id,finalJob.leaseToken,{state:'PASSED',message:'Duplicate'}),false);
+  const runtimeResult=await call(runtimePath,'GET',undefined,ca);assert.equal(runtimeResult.data.data.runtimeJob.state,'PASSED');assert.equal(runtimeResult.data.data.verificationStatus,'VERIFIED');
+  const finishedStats=await call('/dashboard','GET',undefined,ca);assert.equal(finishedStats.data.data.credits,2);assert.equal(finishedStats.data.data.xp,100);
+  const finishedRoadmap=await call('/enrollments/'+enrollmentId,'GET',undefined,ca);assert.equal(finishedRoadmap.data.data.version.phases[0].completed,true);assert.equal(finishedRoadmap.data.data.version.phases[1].completed,false);
+
  }finally{await db.$disconnect()}
 });

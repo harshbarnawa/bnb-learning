@@ -1,8 +1,115 @@
 import express from 'express';
-const app=express();
+import type { Request, Response, NextFunction } from 'express';
+import { PrismaClient, Prisma } from '@prisma/client';
+import rateLimit from 'express-rate-limit';
+import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const db = new PrismaClient();
+const app = express();
+const production = process.env.NODE_ENV === 'production';
+const cookieName = production ? '__Host-bnb_session' : 'bnb_session';
+const sessionMs = 7 * 24 * 60 * 60 * 1000;
+const allowedOrigins = new Set((process.env.WEB_ORIGIN ?? 'http://localhost:5173,http://127.0.0.1:5173').split(',').map(s=>s.trim()));
+const derive = promisify(scrypt);
+const profileSelect = { id:true, email:true, username:true, name:true, phone:true, avatarUrl:true, createdAt:true } as const;
+type Profile = Prisma.UserGetPayload<{select:typeof profileSelect}>;
+const fail = (res:Response,status:number,code:string,message:string) => res.status(status).json({error:{code,message}});
+const hash = (value:string) => createHash('sha256').update(value).digest('hex');
+const passwordValid = (p:unknown):p is string => typeof p==='string' && p.length>=12 && p.length<=128;
+const emailValid = (e:unknown):e is string => typeof e==='string' && e.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const userValid = (u:unknown):u is string => typeof u==='string' && /^[a-z0-9_]{3,24}$/.test(u);
+async function passwordHash(password:string) {
+ const salt=randomBytes(16).toString('hex');
+ return salt+':'+(await derive(password,salt,64) as Buffer).toString('hex');
+}
+async function matches(password:string,stored:string|null) {
+ const [salt,hex]=(stored??'00000000000000000000000000000000:'+ '0'.repeat(128)).split(':');
+ const actual=await derive(password,salt,64) as Buffer;
+ const expected=Buffer.from(hex,'hex');
+ return !!stored && expected.length===actual.length && timingSafeEqual(expected,actual);
+}
+function cookieToken(req:Request) {
+ const raw=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+ return raw && /^[a-f0-9]{64}$/.test(raw)?raw:null;
+}
+async function current(req:Request):Promise<Profile|null> {
+ const token=cookieToken(req); if(!token)return null;
+ const row=await db.session.findUnique({where:{id:hash(token)},include:{user:{select:profileSelect}}});
+ return row && row.expiresAt>new Date()?row.user:null;
+}
+async function newSession(req:Request,res:Response,userId:string) {
+ const token=randomBytes(32).toString('hex');
+ const prior=cookieToken(req);
+ await db.$transaction(async tx=>{
+  if(prior)await tx.session.deleteMany({where:{id:hash(prior)}});
+  await tx.session.create({data:{id:hash(token),userId,expiresAt:new Date(Date.now()+sessionMs)}});
+ });
+ res.cookie(cookieName,token,{httpOnly:true,secure:production,sameSite:'lax',path:'/',maxAge:sessionMs});
+}
+function validAvatar(value:unknown):value is string|null {
+ if(value===null)return true;
+ if(typeof value!=='string'||value.length>175000)return false;
+ const m=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+ if(!m)return false;
+ const b=Buffer.from(m[2],'base64');if(b.length>128*1024)return false;
+ return m[1]==='png'?b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==='jpeg'?b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255:b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
+}
 app.disable('x-powered-by');
-app.get('/api/v1/health',(_req,res)=>res.json({data:{status:'ok',service:'bnb-api',stage:'foundation'}}));
-app.use((_req,res)=>res.status(404).json({error:{code:'NOT_FOUND',message:'Endpoint not implemented in this foundation.'}}));
+app.use(express.json({limit:'256kb'}));
+app.use('/api/v1', (req,res,next)=>{
+ res.set('Cache-Control','no-store');
+ if(!['GET','HEAD','OPTIONS'].includes(req.method)){
+  const origin=req.get('origin');
+  if((origin&&!allowedOrigins.has(origin))||req.get('x-bnb-request')!=='1')return fail(res,403,'ORIGIN_REJECTED','Request origin or header not allowed.');
+ }
+ next();
+});
+const authLimit=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many attempts. Try again later.')}});
+app.get('/api/v1/health',(_req,res)=>res.json({data:{status:'ok',service:'bnb-api',stage:'authentication'}}));
+app.post('/api/v1/auth/register',authLimit,async(req,res)=>{
+ const {email,username,name,password}=req.body??{};
+ if(!emailValid(email)||!userValid(username)||typeof name!=='string'||!name.trim()||name.trim().length>80||!passwordValid(password))return fail(res,400,'INVALID_INPUT','Use a valid email, lowercase username (3–24 characters), name, and password (12–128 characters).');
+ const user=await db.user.create({data:{email:email.toLowerCase(),username,name:name.trim(),passwordHash:await passwordHash(password)},select:profileSelect});
+ await newSession(req,res,user.id);return res.status(201).json({data:user});
+});
+app.post('/api/v1/auth/login',authLimit,async(req,res)=>{
+ const {email,password}=req.body??{};
+ if(!emailValid(email)||typeof password!=='string'||password.length>128)return fail(res,401,'INVALID_CREDENTIALS','Email or password is incorrect.');
+ const user=await db.user.findUnique({where:{email:email.toLowerCase()}});
+ if(!await matches(password,user?.passwordHash??null)||!user)return fail(res,401,'INVALID_CREDENTIALS','Email or password is incorrect.');
+ const profile=await db.user.findUniqueOrThrow({where:{id:user.id},select:profileSelect});
+ await newSession(req,res,user.id);return res.json({data:profile});
+});
+app.post('/api/v1/auth/logout',async(req,res)=>{
+ const token=cookieToken(req);if(token)await db.session.deleteMany({where:{id:hash(token)}});
+ res.clearCookie(cookieName,{httpOnly:true,secure:production,sameSite:'lax',path:'/'});
+ return res.status(204).end();
+});
+app.get('/api/v1/auth/me',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');return res.json({data:user});
+});
+app.patch('/api/v1/profile',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const {name,username,phone,avatarUrl}=req.body??{};
+ if(typeof name!=='string'||!name.trim()||name.trim().length>80||!userValid(username)||!(phone===null||typeof phone==='string'&&/^\+?[0-9 ()-]{7,24}$/.test(phone))||!validAvatar(avatarUrl))return fail(res,400,'INVALID_PROFILE','Check profile fields and use a PNG, JPEG or WebP image under 128 KB.');
+ const updated=await db.user.update({where:{id:user.id},data:{name:name.trim(),username,phone,avatarUrl},select:profileSelect});
+ return res.json({data:updated});
+});
+app.get('/api/v1/dashboard',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const [enrollments,credits]=await Promise.all([db.enrollment.count({where:{userId:user.id}}),db.creditEvent.aggregate({where:{userId:user.id},_sum:{delta:true}})]);
+ return res.json({data:{enrollments,credits:credits._sum.delta??0}});
+});
+app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
+app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
+ if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');
+ if(err && typeof err==='object' && 'status' in err && err.status===400)return fail(res,400,'INVALID_JSON','Invalid request body.');
+ if(err && typeof err==='object' && 'status' in err && err.status===413)return fail(res,413,'BODY_TOO_LARGE','Request is too large.');
+ console.error('API error',err instanceof Error?err.name:'unknown');
+ return fail(res,503,'SERVICE_UNAVAILABLE','Service temporarily unavailable.');
+});
 const port=Number(process.env.PORT??4000);
-if(!Number.isInteger(port)||port<1||port>65535) throw new Error('Invalid PORT');
+if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid PORT');
+if(production&&(!process.env.DATABASE_URL||!process.env.WEB_ORIGIN))throw new Error('Production requires DATABASE_URL and WEB_ORIGIN');
 app.listen(port,process.env.HOST??'127.0.0.1');

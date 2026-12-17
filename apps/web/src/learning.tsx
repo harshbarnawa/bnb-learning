@@ -58,11 +58,10 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
    try{
     const next=await api<TaskDetail>(base+'/tasks/'+encodeURIComponent(selected));
     if(!active)return;
-    setDetail(next);
     if(next.verificationStatus==='VERIFIED'){
      const updated=await api<Roadmap>(base);
-     if(active)setRoadmap(updated);
-    }
+     if(active){setRoadmap(updated);setDetail(next);}
+    }else setDetail(next);
    }catch{/* A temporary network error must not turn a pending job into a failed result. */}
    finally{inFlight=false}
   };

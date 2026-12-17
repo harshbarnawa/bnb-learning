@@ -1,0 +1,1 @@
+{"name":"@bnb/api","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"node --experimental-strip-types src/index.ts","build":"tsc --noEmit"},"dependencies":{"express":"^5.1.0"},"devDependencies":{"@types/express":"^5.0.0","@types/node":"^22.0.0","typescript":"^5.8.0"}}

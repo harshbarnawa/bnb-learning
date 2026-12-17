@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Difficulty {
+  BASIC
+  INTERMEDIATE
+  ADVANCED
+}
+enum Plan {
+  FREE
+  PLUS
+  PRO
+}
+enum PublicationState {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  username String @unique
+  createdAt DateTime @default(now())
+  enrollments Enrollment[]
+  credits CreditEvent[]
+}
+model LearningModule {
+  id String @id @default(uuid())
+  slug String @unique
+  title String
+  projects Project[]
+}
+model Project {
+  id String @id @default(uuid())
+  moduleId String
+  module LearningModule @relation(fields:[moduleId],references:[id])
+  slug String @unique
+  title String
+  latestVersionId String? @unique
+  latestVersion ProjectVersion? @relation("LatestVersion",fields:[latestVersionId],references:[id])
+  versions ProjectVersion[] @relation("ProjectVersions")
+  enrollments Enrollment[]
+}
+model ProjectVersion {
+  id String @id @default(uuid())
+  projectId String
+  project Project @relation("ProjectVersions",fields:[projectId],references:[id])
+  latestOf Project? @relation("LatestVersion")
+  number Int
+  state PublicationState @default(DRAFT)
+  difficulty Difficulty
+  accessTier Plan @default(FREE)
+  phases Phase[]
+  enrollments Enrollment[]
+  @@unique([projectId,number])
+}
+model Phase {
+  id String @id @default(uuid())
+  versionId String
+  version ProjectVersion @relation(fields:[versionId],references:[id])
+  title String
+  position Int
+  tasks Task[]
+  @@unique([versionId,position])
+}
+model Task {
+  id String @id @default(uuid())
+  phaseId String
+  phase Phase @relation(fields:[phaseId],references:[id])
+  logicalKey String
+  title String
+  position Int
+  instructions String
+  xp Int @default(0)
+  eligible Boolean @default(true)
+  @@unique([phaseId,position])
+  @@unique([phaseId,logicalKey])
+}
+model Enrollment {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  projectId String
+  project Project @relation(fields:[projectId],references:[id])
+  versionId String
+  version ProjectVersion @relation(fields:[versionId],references:[id])
+  createdAt DateTime @default(now())
+  @@unique([userId,projectId])
+}
+model CreditEvent {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  sourceKey String
+  delta Int
+  createdAt DateTime @default(now())
+  @@unique([userId,sourceKey])
+}

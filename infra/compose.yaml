@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: bnb
+      POSTGRES_PASSWORD: bnb_local_only
+      POSTGRES_DB: bnb_learning
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["bnb_pg:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]
+volumes:
+  bnb_pg:

@@ -7,6 +7,7 @@ type CommandOptions={cmd:string;args:string[];cwd:string;timeoutMs:number;detach
 type Finished={exitCode:number|null;stdout():Promise<string>};
 export type RunnerBox={
  run(options:CommandOptions):Promise<Finished>;
+ restrictRegistry():Promise<void>;
  denyNetwork():Promise<void>;
  stop():Promise<void>;
 };
@@ -24,8 +25,8 @@ export async function createRunnerBox(evidence:RuntimeEvidence):Promise<RunnerBo
   token:process.env.BNB_SANDBOX_TOKEN!,teamId:process.env.BNB_SANDBOX_TEAM_ID!,projectId:process.env.BNB_SANDBOX_PROJECT_ID!,
   source:{type:'git',url:'https://github.com/'+input.owner+'/'+input.repo+'.git',revision:input.commitSha,depth:1},
   image:'vercel/sandbox/node:22',resources:{vcpus:1},timeout:150000,persistent:false,ports:[],
-  // Registry download only, with scripts disabled; deny all before running project code.
-  networkPolicy:{allow:{'registry.npmjs.org':[]}}
+  // Allow the provider's public repository checkout; restrict to npm before installing.
+  networkPolicy:{allow:['github.com','registry.npmjs.org']}
  });
  return {
   async run(options){
@@ -36,6 +37,7 @@ export async function createRunnerBox(evidence:RuntimeEvidence):Promise<RunnerBo
    const cmd=await sandbox.runCommand({...options,detached:false});
    return {exitCode:cmd.exitCode,stdout:()=>cmd.stdout()};
   },
+  async restrictRegistry(){await sandbox.update({networkPolicy:{allow:['registry.npmjs.org']}})},
   async denyNetwork(){await sandbox.update({networkPolicy:'deny-all'})},
   async stop(){await sandbox.stop()}
  };
@@ -65,6 +67,7 @@ export async function runViteRuntime(evidence:RuntimeEvidence,factory:Factory=cr
   const command=(cmd:string,args:string[],timeoutMs:number,detached=false)=>box!.run({cmd,args,cwd,timeoutMs,detached,env:{CI:'true'}});
   const revision=await command('git',['rev-parse','HEAD'],5000);
   if(revision.exitCode!==0||(await revision.stdout()).trim()!==input.commitSha)return failed('The isolated checkout did not match the submitted commit.');
+  await box.restrictRegistry();
   const installed=await command('npm',['ci','--ignore-scripts','--no-audit','--no-fund','--registry=https://registry.npmjs.org'],65000);
   if(installed.exitCode!==0)return failed('Dependency installation failed. Commit a valid package-lock.json and check npm ci locally.');
   // Do not proceed if the provider cannot confirm the outbound deny policy update.

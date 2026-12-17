@@ -33,7 +33,9 @@ jobs:
       - run: npm run build
       - run: npm run db:validate
       - name: Prepare disposable test database
-        run: npm exec -w @bnb/db -- prisma db push --skip-generate
+        run: npm exec -w @bnb/db -- prisma migrate deploy
+      - name: Check migration matches Prisma schema
+        run: npm exec -w @bnb/db -- prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: Run authentication integration tests
         run: |
           npm run dev:api > /tmp/bnb-api.log 2>&1 &

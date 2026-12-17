@@ -85,3 +85,12 @@ Phase 6 - First real verification checker
 - Tests mock GitHub responses and use disposable PostgreSQL for ownership, concurrency and duplicate reward checks. No production student data is used.
 - Public GitHub repos only for now. Optional server-only GITHUB_VERIFIER_TOKEN avoids anonymous rate limits; never put it in frontend or GitHub commits.
 - Pending: sandboxed run/build/test checks, full phase completion, more task rules, OAuth repository linkage, activity/streaks and badges.
+
+Phase 6 - Runtime worker
+- I added RuntimeJob in PostgreSQL. A separate worker claims jobs with an expiring lease. API returns 202 and the learner can see queued/running/failed/passed status.
+- Todo Install dependencies requires Initialize React to be verified and the same linked repo. Checks exact commit, npm ci with scripts disabled, Vite build artifact and localhost HTTP server.
+- I use ephemeral Vercel Sandbox microVMs (1 vCPU, 150s, no exposed ports). Only npm registry access during install; deny outbound network before executing student code. No database or Vercel secrets inside the sandbox.
+- Runtime is disabled by default until scoped worker credentials, usage budget and live smoke test are ready. Max three submissions per learner per 24h; global job limit defaults to eight. This is not a money cap.
+- Failed, stale or duplicate jobs never award more XP. Passed jobs and credit records commit together, then phase tick updates if every task passed.
+- CI tests the runner with mock sandbox commands and the queue with actual disposable PostgreSQL. Browser behavior, Todo functionality checks and hosted runtime activation are pending.
+- Postman runtime flow and local worker setup are in docs/local-development.md.

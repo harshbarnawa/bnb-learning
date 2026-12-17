@@ -43,3 +43,16 @@ npm run db:validate
 
 ## Account implementation
 The local Vite server proxies `/api` to Express. Open the frontend and create a test account with a unique email and username. Profile data is stored in PostgreSQL; passwords and session tokens are stored as hashes. Do not use real credentials for development testing. Email verification, OAuth and public account service deployment are pending.
+
+## Runtime verification (optional)
+The first runtime rule checks Todo App → Install dependencies. Verify Initialize React first, then commit package-lock.json and push the default branch. The backend verifies the linked public repo and commit, returns HTTP 202, and records a job. The task page polls the same authenticated task endpoint. No completion is awarded until the worker stores a pass.
+
+The worker uses a dedicated ephemeral Vercel Sandbox, not the Express host. It checks the exact checkout, installs with lifecycle scripts disabled and registry-only egress, denies outbound network before running build and dev commands, checks the build artifact and localhost HTTP response, and stops the VM. It does not expose ports or inject DB/API secrets inside the VM. Browser interaction and console-error checks are not implemented yet.
+
+Runtime is disabled by default to prevent unexpected costs and incomplete configuration. Before enabling it, configure a scoped Vercel token, team ID and project ID in a separate worker environment, review plan usage and budget, apply the migration, and set RUNTIME_VERIFICATION_ENABLED=true in both API and worker. Set a daily budget with RUNTIME_DAILY_JOB_LIMIT (default 8, max 50); each learner is limited to three submissions per rolling 24 hours. This is a job count cap, not a currency cap. Do not enter real credentials in Postman, source code or GitHub.
+
+Run the worker separately:
+```sh
+npm run worker:runtime -w @bnb/api
+```
+The API must not receive the worker's sandbox token in production. The worker claims jobs from PostgreSQL with an expiring lease; queued jobs expire after 15 minutes. A failed or stale lease cannot grant rewards. The current CI mocks the sandbox adapter and tests actual job/reward transactions on disposable PostgreSQL. Run a controlled live sandbox smoke test before public activation.

@@ -1,0 +1,98 @@
+import type { PrismaClient } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
+
+export class VerificationError extends Error {
+ readonly status:number;
+ readonly code:string;
+ constructor(status:number,code:string,message:string){super(message);this.status=status;this.code=code}
+}
+export type Submission={owner:string;repo:string;commitSha:string};
+type Evidence={repositoryId:string;repositoryFullName:string;commitSha:string};
+const invalid=(message:string)=>new VerificationError(400,'INVALID_EVIDENCE',message);
+const failed=(message:string)=>new VerificationError(422,'CHECK_FAILED',message);
+const unavailable=()=>new VerificationError(503,'VERIFIER_UNAVAILABLE','GitHub checks are temporarily unavailable. Retry later.');
+export function parseSubmission(body:unknown):Submission{
+ if(!body||typeof body!=='object')throw invalid('Enter a public GitHub repository URL and the full commit SHA.');
+ const {repositoryUrl,commitSha}=body as Record<string,unknown>;
+ if(typeof repositoryUrl!=='string'||typeof commitSha!=='string'||! /^[a-f0-9]{40}$/i.test(commitSha))throw invalid('Enter a public GitHub repository URL and the 40-character commit SHA.');
+ const match=/^https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,100})\/?$/i.exec(repositoryUrl.trim());
+ if(!match)throw invalid('Use a GitHub repository URL such as https://github.com/owner/project.');
+ const repo=match[2].replace(/\.git$/i,'');
+ if(!repo||repo==='.'||repo==='..')throw invalid('Invalid repository name.');
+ return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:commitSha.toLowerCase()};
+}
+// Only this known published starter task has an implemented static checker.
+export function hasStaticChecker(projectSlug:string,version:number,phasePosition:number,logicalKey:string){
+ return projectSlug==='todo'&&version===1&&phasePosition===1&&logicalKey==='setup';
+}
+type Fetcher=typeof fetch;
+type Obj=Record<string,unknown>;
+function object(value:unknown):Obj|null{return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Obj:null}
+async function readJson(path:string,signal:AbortSignal,fetcher:Fetcher):Promise<unknown|null>{
+ let response:Response;
+ try{
+  response=await fetcher('https://api.github.com'+path,{redirect:'error',signal,headers:{Accept:'application/vnd.github+json','User-Agent':'BNB-Learning-Verification','X-GitHub-Api-Version':'2022-11-28',...(process.env.GITHUB_VERIFIER_TOKEN?{Authorization:'Bearer '+process.env.GITHUB_VERIFIER_TOKEN}:{})}});
+ }catch{throw unavailable()}
+ if(response.status===404){await response.body?.cancel();return null}
+ if(!response.ok){await response.body?.cancel();throw unavailable()}
+ // Read a bounded response even if the upstream does not send Content-Length.
+ const reader=response.body?.getReader();if(!reader)throw unavailable();
+ const chunks:Uint8Array[]=[];let size=0;
+ try{
+  while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>192*1024){await reader.cancel();throw failed('Repository evidence file is too large.');}chunks.push(part.value)}
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+ }catch(e){if(e instanceof VerificationError)throw e;throw unavailable()}
+ finally{reader.releaseLock()}
+}
+async function file(base:string,path:string,sha:string,signal:AbortSignal,fetcher:Fetcher):Promise<string|null>{
+ const value=await readJson(base+'/contents/'+path+'?ref='+sha,signal,fetcher);if(value===null)return null;
+ const row=object(value);
+ if(!row||row.type!=='file'||row.encoding!=='base64'||typeof row.content!=='string'||typeof row.size!=='number'||row.size<1||row.size>64*1024)throw failed('Use a regular, non-empty evidence file under 64 KB.');
+ const bytes=Buffer.from(row.content,'base64');if(bytes.length!==row.size)throw unavailable();
+ return bytes.toString('utf8');
+}
+// Read files at an exact default-branch commit. Never clone or execute repository code.
+export async function verifyGithubEvidence(submission:Submission,token:string,fetcher:Fetcher=fetch):Promise<Evidence>{
+ const signal=AbortSignal.timeout(12000);
+ const base='/repos/'+encodeURIComponent(submission.owner)+'/'+encodeURIComponent(submission.repo);
+ const metadata=object(await readJson(base,signal,fetcher));
+ if(!metadata||metadata.private!==false||!Number.isSafeInteger(metadata.id)||Number(metadata.id)<=0||typeof metadata.full_name!=='string'||metadata.full_name.toLowerCase()!==submission.owner+'/'+submission.repo||typeof metadata.default_branch!=='string')throw failed('Repository must be public and accessible at the supplied URL.');
+ const head=object(await readJson(base+'/commits/'+encodeURIComponent(metadata.default_branch),signal,fetcher));
+ if(!head||head.sha!==submission.commitSha)throw failed('Push your work to the default branch and submit its latest full commit SHA.');
+ const [proof,pkg,html]=await Promise.all([
+  file(base,'.bnb-verification',submission.commitSha,signal,fetcher),
+  file(base,'package.json',submission.commitSha,signal,fetcher),
+  file(base,'index.html',submission.commitSha,signal,fetcher)
+ ]);
+ if(proof?.trim()!==token)throw failed('Add the exact enrollment proof to .bnb-verification and push it with your project.');
+ if(!pkg||!html?.trim())throw failed('Commit package.json and index.html at the project root.');
+ let manifest:Obj|null;try{manifest=object(JSON.parse(pkg));}catch{throw failed('package.json must contain valid JSON.')}
+ const deps=object(manifest?.dependencies),devDeps=object(manifest?.devDependencies),scripts=object(manifest?.scripts);
+ if(typeof deps?.react!=='string'||!deps.react.trim()||typeof deps?.['react-dom']!=='string'||!deps['react-dom'].trim()||typeof (devDeps?.vite??deps?.vite)!=='string'||typeof scripts?.dev!=='string'||!/^vite(?:\s|$)/.test(scripts.dev))throw failed('Use a Vite React starter with React, React DOM, Vite and a dev script.');
+ const app=await file(base,'src/App.jsx',submission.commitSha,signal,fetcher)??await file(base,'src/App.tsx',submission.commitSha,signal,fetcher);
+ if(!app?.trim())throw failed('Commit a non-empty src/App.jsx or src/App.tsx.');
+ return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha:submission.commitSha};
+}
+export async function getProof(db:PrismaClient,enrollmentId:string){
+ return db.repositoryProof.upsert({where:{enrollmentId},create:{enrollmentId,token:randomBytes(24).toString('hex')},update:{},select:{token:true,repositoryFullName:true}});
+}
+export function potentialCredits(difficulty:string,eligible:boolean,accessTier='FREE'){
+ return !eligible?0:accessTier!=='FREE'||difficulty==='ADVANCED'?5:difficulty==='INTERMEDIATE'?2:1;
+}
+// A proof row lock serializes concurrent submissions. Both completion and credits commit together.
+export async function recordCompletion(db:PrismaClient,userId:string,enrollmentId:string,taskId:string,token:string,evidence:Evidence){
+ return db.$transaction(async tx=>{
+  const enrollment=await tx.enrollment.findFirst({where:{id:enrollmentId,userId},include:{project:true,version:true}});
+  const task=enrollment&&await tx.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
+  if(!enrollment||!task||enrollment.projectId!==enrollment.version.projectId)throw new VerificationError(404,'NOT_FOUND','Task not found.');
+  if(enrollment.version.accessTier!=='FREE'||!hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey))throw new VerificationError(403,'CHECK_UNAVAILABLE','This task cannot be verified yet.');
+  const locked=await tx.repositoryProof.updateMany({where:{enrollmentId,token,OR:[{repositoryId:null},{repositoryId:evidence.repositoryId}]},data:{repositoryId:evidence.repositoryId,repositoryFullName:evidence.repositoryFullName}});
+  if(locked.count!==1)throw new VerificationError(409,'REPOSITORY_LOCKED','This project is already linked to a different repository.');
+  const existing=await tx.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId,taskId}}});
+  if(existing)return {completion:existing,alreadyVerified:true};
+  const xp=task.eligible?task.xp:0,credits=potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier);
+  const completion=await tx.taskCompletion.create({data:{enrollmentId,taskId,repositoryId:evidence.repositoryId,commitSha:evidence.commitSha,xp,credits}});
+  if(credits)await tx.creditEvent.create({data:{userId,sourceKey:'verified-task:'+enrollmentId+':'+taskId,delta:credits}});
+  return {completion,alreadyVerified:false};
+ });
+}

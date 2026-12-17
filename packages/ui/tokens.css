@@ -21,6 +21,14 @@
   --bnb-success-soft: #38d991;
   --bnb-overlay: #10251e66;
   --bnb-shadow: #10251e33;
+  /* Navigation surfaces: darker mint preserves contrast with white text. */
+  --bnb-sidebar-bg: #087d55;
+  --bnb-sidebar-hover: #076748;
+  --bnb-sidebar-active: #06583d;
+  --bnb-sidebar-muted: #e1f8ed;
+  --bnb-footer-bg: #13291e;
+  --bnb-footer-muted: #c5d9ce;
+  --bnb-footer-border: #365045;
   --bnb-radius: 14px;
   color-scheme: light;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

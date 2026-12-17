@@ -19,6 +19,17 @@ test('database-backed account lifecycle and access control',async()=>{
  assert.equal('passwordHash' in registered.data.data,false);
  const setCookie=registered.res.headers.get('set-cookie');assert.match(setCookie,/HttpOnly/i);assert.match(setCookie,/SameSite=Lax/i);cookie=setCookie.split(';')[0];
  assert.equal((await req('/auth/me')).data.data.username,username);
+ assert.equal((await req('/auth/register','POST',{email,username,name:'Duplicate',password})).res.status,409);
+ assert.equal((await req('/auth/me','GET',undefined,'bnb_session='+'0'.repeat(64))).res.status,401);
+ assert.equal((await req('/profile','PATCH',{name:'CI learner',username,phone:null,avatarUrl:'data:image/svg+xml;base64,PHN2Zz4='})).res.status,400);
+ assert.equal((await req('/profile','PATCH',{},cookie,{'x-bnb-request':'0'})).res.status,403);
+ const other=await req('/auth/register','POST',{email:'other_'+email,username:'other_'+username,name:'Other learner',password},'');
+ assert.equal(other.res.status,201);
+ const otherCookie=other.res.headers.get('set-cookie').split(';')[0];
+ assert.equal((await req('/auth/me','GET',undefined,otherCookie)).data.data.username,'other_'+username);
+ assert.equal((await req('/auth/me')).data.data.username,username);
+ assert.equal((await req('/auth/logout','POST',undefined,otherCookie)).res.status,204);
+ assert.equal((await req('/auth/me')).data.data.username,username);
  assert.equal((await req('/profile','PATCH',{name:'Updated learner',username,phone:'+919876543210',avatarUrl:null})).res.status,200);
  assert.equal((await req('/auth/me')).data.data.name,'Updated learner');
  assert.equal((await req('/dashboard')).data.data.credits,0);

@@ -28,6 +28,18 @@
     {
       "key": "taskId",
       "value": ""
+    },
+    {
+      "key": "repositoryUrl",
+      "value": ""
+    },
+    {
+      "key": "commitSha",
+      "value": ""
+    },
+    {
+      "key": "proofToken",
+      "value": ""
     }
   ],
   "item": [
@@ -381,7 +393,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
-                  "pm.test('Unverified tasks do not grant completion',()=>pm.expect(pm.response.json().data.verificationStatus).to.eql('NOT_VERIFIED'));"
+                  "pm.test('Valid verification status',()=>pm.expect(['NOT_VERIFIED','VERIFIED']).to.include(pm.response.json().data.verificationStatus));"
                 ]
               }
             }
@@ -409,6 +421,74 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Task verification",
+      "description": "Sign in, enroll in Todo, load My roadmap to capture taskId, generate proof, commit it to .bnb-verification in a public GitHub repo, push default branch, set repositoryUrl and commitSha, then verify. A successful repeat does not grant a second reward.",
+      "item": [
+        {
+          "name": "Generate enrollment proof",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{taskId}}/proof"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('proofToken',pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Todo setup (push proof first)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{taskId}}/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repositoryUrl\": \"{{repositoryUrl}}\",\n  \"commitSha\": \"{{commitSha}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read verification status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "Check XP and credits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/dashboard"
+          }
         }
       ]
     }

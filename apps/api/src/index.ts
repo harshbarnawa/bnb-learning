@@ -101,6 +101,36 @@ app.get('/api/v1/dashboard',async(req,res)=>{
  const [enrollments,credits]=await Promise.all([db.enrollment.count({where:{userId:user.id}}),db.creditEvent.aggregate({where:{userId:user.id},_sum:{delta:true}})]);
  return res.json({data:{enrollments,credits:credits._sum.delta??0}});
 });
+// Public catalog exposes metadata only; task instructions require enrollment.
+app.get('/api/v1/modules',async(_req,res)=>{
+ const modules=await db.learningModule.findMany({orderBy:{title:'asc'},select:{id:true,slug:true,title:true,projects:{where:{latestVersion:{is:{state:'PUBLISHED'}}},select:{slug:true,title:true}}}});
+ return res.json({data:modules});
+});
+app.get('/api/v1/projects',async(_req,res)=>{
+ const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,_count:{select:{tasks:true}}}}}}}});
+ return res.json({data:projects});
+});
+app.post('/api/v1/projects/:slug/enroll',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const project=await db.project.findUnique({where:{slug:req.params.slug},include:{latestVersion:true}});
+ if(!project?.latestVersion||project.latestVersion.state!=='PUBLISHED'||project.latestVersion.projectId!==project.id)return fail(res,404,'NOT_FOUND','Project not available.');
+ // Paid entitlements are deliberately fail-closed until billing is implemented.
+ if(project.latestVersion.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ const enrollment=await db.enrollment.upsert({where:{userId_projectId:{userId:user.id,projectId:project.id}},create:{userId:user.id,projectId:project.id,versionId:project.latestVersion.id},update:{},select:{id:true,projectId:true,versionId:true,createdAt:true}});
+ return res.json({data:enrollment});
+});
+app.get('/api/v1/enrollments',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const rows=await db.enrollment.findMany({where:{userId:user.id},orderBy:{createdAt:'desc'},select:{id:true,createdAt:true,project:{select:{slug:true,title:true}},version:{select:{number:true,difficulty:true,accessTier:true}}}});
+ return res.json({data:rows});
+});
+app.get('/api/v1/enrollments/:id',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const row=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{id:true,project:{select:{title:true,slug:true}},version:{select:{number:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,tasks:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,xp:true}}}}}}}});
+ if(!row)return fail(res,404,'NOT_FOUND','Enrollment not found.');
+ if(row.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ return res.json({data:row});
+});
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');

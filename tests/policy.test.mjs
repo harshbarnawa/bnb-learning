@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creditsForTask, hasAccess, phaseReady, phaseComplete, progressPercent } from '../packages/contracts/src/index.ts';
+test('free difficulty credit values are 1 / 2 / 5',()=>{for (const [difficulty,n] of [['basic',1],['intermediate',2],['advanced',5]]) assert.equal(creditsForTask({difficulty,accessTier:'free',eligible:true}),n)});
+test('premium override is five, never additive',()=>{for(const difficulty of ['basic','intermediate','advanced']) for(const accessTier of ['plus','pro']) assert.equal(creditsForTask({difficulty,accessTier,eligible:true}),5)});
+test('ineligible task earns zero',()=>assert.equal(creditsForTask({difficulty:'advanced',accessTier:'pro',eligible:false}),0));
+test('free and plus cannot bypass premium tier',()=>{assert.equal(hasAccess('free','plus'),false);assert.equal(hasAccess('plus','pro'),false);assert.equal(hasAccess('pro','plus'),true);assert.equal(hasAccess('free','free'),true)});
+test('phase requires all required tasks',()=>{assert.equal(phaseReady(['a','b'],['a']),false);assert.equal(phaseReady(['a','b'],['a','b']),true);assert.equal(phaseReady([],[]),false)});
+test('phase gate cannot be bypassed',()=>{assert.equal(phaseComplete(['a'],['a'],true,false),false);assert.equal(phaseComplete(['a'],['a'],true,true),true);assert.equal(phaseComplete(['a'],['a'],false,false),true)});
+test('progress counts required tasks only, no duplicates',()=>{assert.equal(progressPercent(['a','b','a'],['a','a','optional']),50);assert.equal(progressPercent([],['a']),0)});

@@ -74,3 +74,14 @@ Phase 5 - Learning workspace
 - No green tick or XP/credit is granted for reading instructions. The verify button stays disabled until the actual checker is connected.
 - Postman captures the enrollment ID and first task ID from earlier requests. CI checks privacy and prevents cross-project task access.
 - Next: GitHub evidence, isolated runtime verification, persistent task completion and rewards.
+
+Phase 6 - First real verification checker
+- I generate a random enrollment proof. Student commits it in .bnb-verification in a separate public GitHub repo.
+- I validate the repo URL and latest default branch commit SHA. The checker reads the proof, package.json, index.html and App.jsx/App.tsx through GitHub API. It never runs student code.
+- Only Todo curriculum 1's Initialize React task supports this static checker. Other tasks wait for real runtime checkers. This check proves committed setup evidence, not that the server runs or the original code was authored by the student.
+- I store RepositoryProof and TaskCompletion in PostgreSQL. One repo per enrollment and no reuse across accounts/projects for this first checker.
+- Completion, XP and credit events are committed together. Repeated requests return the existing result. Dashboard shows real XP and verified task count; a phase tick needs all tasks verified.
+- Postman: sign in, enroll, read roadmap, generate proof, then submit repo URL and 40-character SHA. Invalid or unavailable checks never award anything.
+- Tests mock GitHub responses and use disposable PostgreSQL for ownership, concurrency and duplicate reward checks. No production student data is used.
+- Public GitHub repos only for now. Optional server-only GITHUB_VERIFIER_TOKEN avoids anonymous rate limits; never put it in frontend or GitHub commits.
+- Pending: sandboxed run/build/test checks, full phase completion, more task rules, OAuth repository linkage, activity/streaks and badges.

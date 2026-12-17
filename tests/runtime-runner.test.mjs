@@ -14,6 +14,7 @@ function fixture({wrongCommit=false,failAt=-1,denyFails=false}={}){
     const index=n++;
     return {exitCode:index===failAt?1:command.detached?null:0,stdout:async()=>wrongCommit?'b'.repeat(40):sha+'\n'};
    },
+   async restrictRegistry(){events.push('registry-only')},
    async denyNetwork(){events.push('deny');if(denyFails)throw Error('policy unavailable')},
    async stop(){events.push('stop')}
   }
@@ -30,11 +31,12 @@ test('isolated runtime requires exact checkout, no scripts install, deny egress,
  assert.equal(result.state,'PASSED');
  assert.equal(events[0],'create');
  assert.deepEqual(events[1].args,['rev-parse','HEAD']);
- assert.equal(events[2].cmd,'npm');assert.ok(events[2].args.includes('--ignore-scripts'));
- assert.equal(events[3],'deny');
- assert.equal(events[4].cmd,'node');assert.ok(events[4].args.includes('build'));
- assert.equal(events[6].detached,true);assert.equal(events[6].args.includes('127.0.0.1'),true);
- assert.equal(events[7].cmd,'node');assert.equal(events.at(-1),'stop');
+ assert.equal(events[2],'registry-only');
+ assert.equal(events[3].cmd,'npm');assert.ok(events[3].args.includes('--ignore-scripts'));
+ assert.equal(events[4],'deny');
+ assert.equal(events[5].cmd,'node');assert.ok(events[5].args.includes('build'));
+ assert.equal(events[7].detached,true);assert.equal(events[7].args.includes('127.0.0.1'),true);
+ assert.equal(events[8].cmd,'node');assert.equal(events.at(-1),'stop');
  for(const command of events.filter(x=>typeof x==='object')){
   assert.equal(command.cwd,'/vercel/sandbox');assert.ok(command.timeoutMs>0);
   assert.deepEqual(command.env,{CI:'true'});

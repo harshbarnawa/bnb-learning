@@ -104,3 +104,14 @@ Phase 7 - XP, activity and achievements
 - The roadmap lists every phase but later instructions stay locked until all previous tasks pass verification. Continue opens the next unverified accessible task. The API enforces the lock too.
 - Tests cover timezone boundaries, streak breaks, XP levels, badge conditions, phase unlock and another student's privacy.
 - Pending: actual rewards redemption and admin fulfillment, subscription entitlements, expanded functional verification, hosted sandbox activation.
+
+Phase 7 - Credit redemption
+- I added Reward, Redemption and RedemptionEvent tables plus STUDENT/ADMIN roles. New accounts always start as STUDENT.
+- Store reads published merchandise only; the T-shirt and 30-day Plus examples are drafts with no real price or stock. Subscription redemption stays blocked until entitlements exist.
+- A redemption checks current price, stock and ledger balance in one PostgreSQL transaction. It reserves one item and subtracts credits. Same request UUID returns the same result (no duplicate charge).
+- Student can cancel only while REQUESTED. Admin can process, fulfill with a reference, or cancel before fulfillment. Cancellation restores one item and refunds once. All status changes have an audit event.
+- Delivery name, phone and address are available only on admin request detail, not public catalog/history. Terminal states clear delivery fields. No automatic shipping.
+- Rewards page now has current catalog, confirmation form, request timeline and credit ledger history. Admin reward APIs use database role checks and optimistic inventory revision.
+- I added an explicit operator-only admin grant command. No admin user has been granted in production.
+- Postman and local docs cover the workflow. Tests use synthetic rewards and disposable PostgreSQL to check concurrent overspending, last-item reservations, refunds and privacy.
+- Next: full admin panel UI and project authoring/publishing workflow. Actual merchandise policies, prices, inventory and subscription fulfillment remain pending.

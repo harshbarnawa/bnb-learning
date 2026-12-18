@@ -16,6 +16,10 @@
     "dev:api": "npm run dev -w @bnb/api",
     "build": "npm run build -w @bnb/web && npm run build -w @bnb/api",
     "db:validate": "npm run validate -w @bnb/db",
-    "db:generate": "npm run generate -w @bnb/db"
+    "db:generate": "npm run generate -w @bnb/db",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
   }
 }

@@ -1,3 +1,4 @@
+import {canAccess} from './subscriptions.ts';
 import type {PrismaClient,Prisma,RuntimeJob} from '@prisma/client';
 import {randomUUID} from 'node:crypto';
 import {VerificationError,potentialCredits} from './verification.ts';
@@ -18,7 +19,7 @@ async function runtimeContext(tx:Tx,userId:string,enrollmentId:string,taskId:str
  const enrollment=await tx.enrollment.findFirst({where:{id:enrollmentId,userId},include:{project:true,version:true,proof:true}});
  const task=enrollment&&await tx.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
  if(!enrollment||!task||enrollment.version.projectId!==enrollment.projectId)throw problem(404,'NOT_FOUND','Task not found.');
- if(enrollment.version.accessTier!=='FREE'||!hasRuntimeChecker(task.checker))throw problem(409,'CHECK_UNAVAILABLE','This task has no runtime checker.');
+ if(!await canAccess(tx,userId,enrollment.version.accessTier)||!hasRuntimeChecker(task.checker))throw problem(409,'CHECK_UNAVAILABLE','This task has no runtime checker.');
  const prerequisite=await tx.taskCompletion.findFirst({where:{enrollmentId,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}}});
  if(!prerequisite||!enrollment.proof?.repositoryId||prerequisite.repositoryId!==enrollment.proof.repositoryId)throw problem(409,'PREREQUISITE_REQUIRED','Verify the repository setup task first.');
  return {enrollment,task,proof:enrollment.proof};

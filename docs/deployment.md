@@ -1,7 +1,7 @@
 # Deployment and release checklist
 
 ## Architecture
-Vercel hosts the React/Vite frontend. Same-origin requests to /api/v1 are routed to the Render Express API after its actual HTTPS URL is known. PostgreSQL stores accounts, curriculum, progress, payments and runtime job records. Redis/BullMQ is not required by the current implementation.
+Vercel hosts the React/Vite frontend. Same-origin requests to /api/v1 are routed to the deployed Render Express API. PostgreSQL stores accounts, curriculum, progress, payments and runtime job records. Redis/BullMQ is not required by the current implementation.
 
 ## Free-tier beta hosting (Render + Neon)
 Provision a Neon PostgreSQL project on the Free plan (no fixed 30-day expiration). Choose a supported region close to the Render Singapore service. Use its dedicated application database and direct TLS connection string for this small single-process deployment, with `sslmode=require` and a conservative Prisma `connection_limit=5` query parameter. Direct connections support migration deployment; do not expose the connection string in the repo, frontend, chat, screenshots, or logs. Neon scales compute to zero when idle, while storing the data. Track monthly compute, storage, and network quotas in the Neon console; exceeding them can interrupt access. Free tiers and their limits may change. Take periodic encrypted logical database backups and verify restoration; do not promise indefinite uptime or retention.
@@ -11,7 +11,15 @@ The root render.yaml Blueprint defines only a free Express service in Singapore.
 After verifying render.yaml is on main, review the Render Blueprint at https://dashboard.render.com/blueprint/new?repo=https://github.com/harshbarnawa/bnb-learning before Apply. The build uses npm install --include=dev, Prisma generation and API typechecking. Startup applies committed migrations and idempotent seed before listening; do not reset the hosted database. The platform health check uses /api/v1/health (process only), so health probes do not repeatedly wake and consume the external database compute allowance. Verify /api/v1/ready manually or from an actual client; avoid frequent synthetic keep-alive polling.
 
 ## Vercel configuration
-Reuse the existing bnb-learning project linked to GitHub, repository root as build root, Node 22, npm install, npm run build -w @bnb/web, apps/web/dist. After the backend is actually deployed, commit a rewrite /api/v1/:path* to its HTTPS origin (matching path). never guess the backend host. External rewrite caching must remain disabled, API returns Cache-Control: no-store. WEB_ORIGIN is the exact frontend origin (https://bnb-learning.vercel.app for this project's domain); preview deployments are not authorized to write production data by default. Keep deployment protection settings unless the owner approves changes. Vercel Hobby is for personal/non-commercial use only. Keep this a non-commercial portfolio/beta with payments disabled; a paid commercial launch requires a hosting plan permitted for that use.
+Reuse the existing bnb-learning project linked to GitHub, repository root as build root, Node 22, npm install, npm run build -w @bnb/web, apps/web/dist. The committed rewrite sends /api/v1/:path* to https://bnb-learning-api-zwbe.onrender.com/api/v1/:path*. Never guess the backend host when changing the service. External rewrite caching must remain disabled, API returns Cache-Control: no-store. WEB_ORIGIN is the exact frontend origin (https://bnb-learning.vercel.app for this project's domain); preview deployments are not authorized to write production data by default. Keep deployment protection settings unless the owner approves changes. Vercel Hobby is for personal/non-commercial use only. Keep this a non-commercial portfolio/beta with payments disabled; a paid commercial launch requires a hosting plan permitted for that use.
+
+## Verified free-tier deployment (18 Dec 2026)
+- Frontend: https://bnb-learning.vercel.app
+- Backend: https://bnb-learning-api-zwbe.onrender.com
+- Database: Neon project bnb-learning, branch production, database bnb_learning (PostgreSQL 16, Singapore). Connection secrets are configured on Render only.
+- Initial Render deployment went Live; all six migrations completed, 18 tables present including migration history, and curriculum seeded.
+- Vercel same-origin /api/v1/ready returned ready; browser catalog displayed seeded free and premium projects and guest enrollment opened sign-in. Accounts have not yet been created on the hosted database. End-to-end authenticated hosted verification and operator grant still pending.
+- Postman: import the repo collection and use https://bnb-learning.vercel.app/api/v1 as the API base if the variable expects the /api/v1 suffix (check collection variable). Use a synthetic account and retain cookies in Postman; never add hosted credentials or live payment data to Git.
 
 ## Verify
 1. GET /api/v1/health for liveness; GET /api/v1/ready tests DB schema connectivity. Test both direct backend and same-origin frontend.

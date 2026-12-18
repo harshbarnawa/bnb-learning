@@ -134,3 +134,15 @@ progress::-webkit-progress-bar{background:var(--bnb-border);border-radius:99px}p
 .admin-error{padding:12px;background:var(--bnb-danger-soft);color:var(--bnb-ink);border-radius:8px}
 .admin-page button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:720px){.admin-grid{grid-template-columns:1fr}.admin-phase{padding:12px}.admin-version{align-items:flex-start}}
+
+.subscription-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
+.subscription-card{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin:0}
+.subscription-card.featured{border:2px solid var(--bnb-green);background:var(--bnb-soft-green)}
+.subscription-card h2,.subscription-card p{margin:0}
+.subscription-card ul{display:grid;gap:10px;list-style:none;padding:0;margin:8px 0;flex:1}
+.subscription-card li:before{content:'✓';color:var(--bnb-accent-text);font-weight:700;margin-right:9px}
+.subscription-price{font-size:1.6rem;font-weight:750;color:var(--bnb-ink)}
+.subscription-price small{font-size:.8rem;color:var(--bnb-muted);font-weight:500}
+.membership-banner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.membership-banner h2,.membership-banner p{margin:4px 0}
+@media(max-width:860px){.subscription-grid{grid-template-columns:1fr}}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {PrismaClient} from '@prisma/client';
+import {applyProviderLink} from '../../apps/api/src/payments.ts';
 
 const db=new PrismaClient();
 const base='http://127.0.0.1:4000/api/v1';
@@ -87,5 +88,37 @@ test('reward stock, credit debits, idempotency, private history, cancellation an
   assert.ok(creditEvents.data.data.some(e=>e.kind==='REDEMPTION'&&e.delta===-4));
   assert.ok(creditEvents.data.data.some(e=>e.kind==='REFUND'&&e.delta===4));
   assert.equal(JSON.stringify(creditEvents.data).includes(shipping.address),false);
+  // A subscription reward grants access atomically without shipping or external payment.
+  assert.equal((await call('/subscriptions/me','GET',undefined,a.cookie)).data.data.plan,'FREE');
+  assert.equal((await call('/subscriptions/checkout','POST',{plan:'PLUS',expectedAmount:100},a.cookie)).response.status,503);
+  assert.equal((await call('/subscriptions/me')).response.status,401);
+  await db.creditEvent.create({data:{userId:a.id,sourceKey:'ci-subscription-credit',delta:30}});
+  const subscriptionLive=await call('/admin/rewards/'+subscription.id,'PATCH',{revision:subscription.revision,title:subscription.title,description:subscription.description,creditCost:10,stock:2,active:true,subscriptionPlan:'PLUS',subscriptionDays:30},admin.cookie);
+  assert.equal(subscriptionLive.response.status,200);
+  const before=await balance(a);
+  const subBody={rewardId:subscription.id,idempotencyKey:randomUUID(),expectedCreditCost:10};
+  const sub=await call('/redemptions','POST',subBody,a.cookie);
+  assert.equal(sub.response.status,201);assert.equal(sub.data.data.redemption.status,'FULFILLED');
+  assert.equal(await balance(a),before-10);
+  const again=await call('/redemptions','POST',subBody,a.cookie);assert.equal(again.response.status,200);
+  assert.equal(await db.subscriptionGrant.count({where:{userId:a.id}}),1);
+  assert.equal((await call('/redemptions/'+sub.data.data.redemption.id+'/cancel','POST',undefined,a.cookie)).response.status,409);
+  const member=(await call('/subscriptions/me','GET',undefined,a.cookie)).data.data;assert.equal(member.plan,'PLUS');
+  const enroll=await call('/projects/store/enroll','POST',undefined,a.cookie);assert.equal(enroll.response.status,200);
+  assert.equal((await call('/projects/store/enroll','POST',undefined,b.cookie)).response.status,403);
+  // Provider confirmation is simulated in the disposable database; never contact Razorpay in CI.
+  const checkout=await db.paymentCheckout.create({data:{userId:a.id,plan:'PRO',amount:12300,mode:'TEST',expiresAt:new Date(Date.now()+3600000),activeKey:a.id}});
+  const link={id:'plink_Test123',reference_id:checkout.id,amount:12300,amount_paid:12300,currency:'INR',status:'paid',short_url:'https://rzp.io/i/test'};
+  await assert.rejects(()=>applyProviderLink(db,checkout.id,'TEST',{...link,amount_paid:100}),{code:'GATEWAY_MISMATCH'});
+  assert.equal((await call('/subscriptions/payments/'+checkout.id+'/refresh','POST',undefined,b.cookie)).response.status,404);
+  const confirmed=await Promise.all([applyProviderLink(db,checkout.id,'TEST',link),applyProviderLink(db,checkout.id,'TEST',link)]);
+  assert.ok(confirmed.every(x=>x.state==='PAID'));
+  assert.equal(await db.subscriptionGrant.count({where:{sourceKey:'payment:'+checkout.id}}),1);
+  assert.equal((await call('/subscriptions/me','GET',undefined,a.cookie)).data.data.plan,'PRO');
+  // Expire both grants; the project enrollment survives but access is blocked until renewed.
+  await db.subscriptionGrant.updateMany({where:{userId:a.id},data:{startsAt:new Date(Date.now()-86400000*2),endsAt:new Date(Date.now()-1000)}});
+  assert.equal((await call('/subscriptions/me','GET',undefined,a.cookie)).data.data.plan,'FREE');
+  assert.equal((await call('/enrollments/'+enroll.data.data.id,'GET',undefined,a.cookie)).response.status,403);
+  assert.equal(await db.enrollment.count({where:{id:enroll.data.data.id,userId:a.id}}),1);
  }finally{await db.$disconnect()}
 });

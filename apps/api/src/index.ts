@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
 import {runtimeEnabled,hasRuntimeChecker,publicJobSelect,queueRuntimeJob,expireRuntimeJobs} from './runtime-queue.ts';
 import {getLearningProgress} from './progress.ts';
+import {RewardError,parseRedemption,parseFulfillment,listRewards,listRedemptions,creditHistory,redeemReward,transitionRedemption,adminRewards,createReward,updateReward,adminRedemptions,adminRedemption} from './rewards.ts';
 
 const db = new PrismaClient();
 const app = express();
@@ -15,7 +16,7 @@ const cookieName = production ? '__Host-bnb_session' : 'bnb_session';
 const sessionMs = 7 * 24 * 60 * 60 * 1000;
 const allowedOrigins = new Set((process.env.WEB_ORIGIN ?? 'http://localhost:5173,http://127.0.0.1:5173').split(',').map(s=>s.trim()));
 const derive = promisify(scrypt);
-const profileSelect = { id:true, email:true, username:true, name:true, phone:true, avatarUrl:true, createdAt:true } as const;
+const profileSelect = { id:true, email:true, username:true, name:true, phone:true, avatarUrl:true, role:true, createdAt:true } as const;
 type Profile = Prisma.UserGetPayload<{select:typeof profileSelect}>;
 const fail = (res:Response,status:number,code:string,message:string) => res.status(status).json({error:{code,message}});
 const hash = (value:string) => createHash('sha256').update(value).digest('hex');
@@ -198,9 +199,47 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,re
   return res.json({data:{status:'VERIFIED',alreadyVerified:result.alreadyVerified,completion:{commitSha,xp,credits,verifiedAt}}});
  }catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'REPOSITORY_USED','This repository is already linked to a learning project. Use a separate repository.');throw e}
 });
+// Public catalog excludes inactive drafts and unavailable subscription entitlements.
+app.get('/api/v1/rewards',async(_req,res)=>res.json({data:await listRewards(db)}));
+app.get('/api/v1/redemptions',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await listRedemptions(db,user.id)});
+});
+app.get('/api/v1/credits/history',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await creditHistory(db,user.id)});
+});
+const redeemLimit=rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many reward requests. Try again later.')}});
+app.post('/api/v1/redemptions',redeemLimit,async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ const result=await redeemReward(db,user.id,parseRedemption(req.body));
+ return res.status(result.replayed?200:201).json({data:result});
+});
+app.post('/api/v1/redemptions/:id/cancel',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await transitionRedemption(db,user.id,req.params.id,'CANCELLED',null,false)});
+});
+// The role is loaded from the current database session, never accepted from request data.
+app.use('/api/v1/admin',async(req,res,next)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ if(user.role!=='ADMIN')return fail(res,403,'ADMIN_REQUIRED','Administrator access required.');
+ res.locals.adminId=user.id;next();
+});
+app.get('/api/v1/admin/rewards',async(_req,res)=>res.json({data:await adminRewards(db)}));
+app.post('/api/v1/admin/rewards',async(req,res)=>{
+ try{return res.status(201).json({data:await createReward(db,req.body)})}
+ catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'REWARD_SLUG_EXISTS','This reward slug already exists.');throw e}
+});
+app.patch('/api/v1/admin/rewards/:id',async(req,res)=>res.json({data:await updateReward(db,req.params.id,req.body)}));
+app.get('/api/v1/admin/redemptions',async(_req,res)=>res.json({data:await adminRedemptions(db)}));
+app.get('/api/v1/admin/redemptions/:id',async(req,res)=>res.json({data:await adminRedemption(db,req.params.id)}));
+app.patch('/api/v1/admin/redemptions/:id',async(req,res)=>{
+ const input=parseFulfillment(req.body);
+ return res.json({data:await transitionRedemption(db,String(res.locals.adminId),req.params.id,input.status,input.reference,true)});
+});
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
- if(err instanceof VerificationError)return fail(res,err.status,err.code,err.message);
+ if(err instanceof VerificationError||err instanceof RewardError)return fail(res,err.status,err.code,err.message);
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');
  if(err && typeof err==='object' && 'status' in err && err.status===400)return fail(res,400,'INVALID_JSON','Invalid request body.');
  if(err && typeof err==='object' && 'status' in err && err.status===413)return fail(res,413,'BODY_TOO_LARGE','Request is too large.');

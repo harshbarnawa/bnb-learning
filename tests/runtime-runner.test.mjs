@@ -22,8 +22,8 @@ function fixture({wrongCommit=false,failAt=-1,denyFails=false}={}){
  return {events,factory};
 }
 test('runtime checker runs only the supported starter rule',()=>{
- assert.equal(hasRuntimeChecker('todo',1,1,'dependencies'),true);
- for(const x of [['todo',1,1,'setup'],['todo',1,2,'component'],['todo',2,1,'dependencies'],['notes',1,1,'dependencies']])assert.equal(hasRuntimeChecker(...x),false);
+ assert.equal(hasRuntimeChecker('VITE_RUNTIME'),true);
+ for(const x of ['NONE','GITHUB_REACT_SETUP','unknown'])assert.equal(hasRuntimeChecker(x),false);
 });
 test('isolated runtime requires exact checkout, no scripts install, deny egress, build and HTTP check',async()=>{
  const {events,factory}=fixture();

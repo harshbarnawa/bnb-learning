@@ -21,10 +21,8 @@ export function parseSubmission(body:unknown):Submission{
  if(!repo||repo==='.'||repo==='..')throw invalid('Invalid repository name.');
  return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:commitSha.toLowerCase()};
 }
-// Only this known published starter task has an implemented static checker.
-export function hasStaticChecker(projectSlug:string,version:number,phasePosition:number,logicalKey:string){
- return projectSlug==='todo'&&version===1&&phasePosition===1&&logicalKey==='setup';
-}
+// A published task explicitly selects a trusted, server-owned checker.
+export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP';}
 type Fetcher=typeof fetch;
 type Obj=Record<string,unknown>;
 function object(value:unknown):Obj|null{return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Obj:null}
@@ -85,7 +83,7 @@ export async function recordCompletion(db:PrismaClient,userId:string,enrollmentI
   const enrollment=await tx.enrollment.findFirst({where:{id:enrollmentId,userId},include:{project:true,version:true}});
   const task=enrollment&&await tx.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
   if(!enrollment||!task||enrollment.projectId!==enrollment.version.projectId)throw new VerificationError(404,'NOT_FOUND','Task not found.');
-  if(enrollment.version.accessTier!=='FREE'||!hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey))throw new VerificationError(403,'CHECK_UNAVAILABLE','This task cannot be verified yet.');
+  if(enrollment.version.accessTier!=='FREE'||!hasStaticChecker(task.checker))throw new VerificationError(403,'CHECK_UNAVAILABLE','This task cannot be verified yet.');
   const locked=await tx.repositoryProof.updateMany({where:{enrollmentId,token,OR:[{repositoryId:null},{repositoryId:evidence.repositoryId}]},data:{repositoryId:evidence.repositoryId,repositoryFullName:evidence.repositoryFullName}});
   if(locked.count!==1)throw new VerificationError(409,'REPOSITORY_LOCKED','This project is already linked to a different repository.');
   const existing=await tx.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId,taskId}}});

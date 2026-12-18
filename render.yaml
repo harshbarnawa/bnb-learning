@@ -1,0 +1,43 @@
+# Demo/testing only. Render free PostgreSQL expires after 30 days.
+# Review the plan in the Dashboard; do not use for real student data.
+services:
+  - type: web
+    name: bnb-learning-api-demo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm install --include=dev && npm run db:generate && npm run build -w @bnb/api
+    # Free services do not support a separate pre-deploy phase. These commands
+    # are repeatable; startup fails if a migration or the seed fails.
+    startCommand: npm exec -w @bnb/db -- prisma migrate deploy && npm run seed -w @bnb/db && npm run start -w @bnb/api
+    healthCheckPath: /api/v1/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: WEB_ORIGIN
+        value: https://bnb-learning.vercel.app
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bnb-learning-db-demo
+          property: connectionString
+      - key: PAYMENTS_ENABLED
+        value: "false"
+      - key: PAYMENTS_ALLOW_LIVE
+        value: "false"
+      - key: RUNTIME_VERIFICATION_ENABLED
+        value: "false"
+databases:
+  - name: bnb-learning-db-demo
+    databaseName: bnb_learning
+    region: singapore
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []

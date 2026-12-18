@@ -6,6 +6,7 @@ export type Account={id:string;email:string;username:string;name:string;phone:st
 import { api } from './api';
 export { api } from './api';
 import { RewardStore } from './rewards';
+import {useMembership} from './subscriptions';
 export function Avatar({account}:{account:Account}){return account.avatarUrl?<img className="account-avatar" src={account.avatarUrl} alt="Profile photo"/>:<span className="account-avatar initials">{(account.name||account.username).slice(0,2).toUpperCase()}</span>}
 export function AuthForm({mode,onMode,onSuccess}:{mode:'login'|'register';onMode:()=>void;onSuccess:(account:Account)=>void}){
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[username,setUsername]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -37,7 +38,8 @@ export function Profile({account,onUpdate}:{account:Account;onUpdate:(a:Account)
 }
 export function Dashboard({account}:{account:Account}){
  const {progress:p,error,retry}=useLearningProgress(account.id);
- return <><div className="page-heading"><span className="eyebrow">YOUR WORKSPACE</span><h1>Welcome, {account.name||account.username}.</h1><p>Keep building, one task at a time.</p></div>{error?<ProgressError error={error} retry={retry}/>:!p?<p role="status">Loading learning progress…</p>:<>
+ const member=useMembership(account.id);
+ return <><div className="page-heading"><span className="eyebrow">YOUR WORKSPACE</span><h1>Welcome, {account.name||account.username}.</h1><p>Keep building, one task at a time.</p></div>{member&&<section className="panel membership-banner"><div><h2>{member.plan==='FREE'?'Free':member.plan==='PLUS'?'Plus':'Pro'} membership</h2><p>{member.expiresAt?'Active until '+new Date(member.expiresAt).toLocaleDateString():'Explore free learning projects.'}</p></div><a href="#subscriptions" className="text-link">Manage plan →</a></section>}{error?<ProgressError error={error} retry={retry}/>:!p?<p role="status">Loading learning progress…</p>:<>
  <div className="progress-stats">{[['Enrolled projects',p.enrollments],['Verified XP',p.xp],['Available credits',p.credits],['Verified tasks',p.verifiedTasks]].map(([label,value])=><article className="stat" key={label}><small>{label}</small><h2>{Number(value).toLocaleString()}</h2></article>)}</div>
  <LevelCard progress={p}/><ActivityHeatmap activity={p.activity}/><ProjectProgressList progress={p}/><AchievementGrid progress={p}/><ProjectBadges progress={p}/></>}<a className="primary" href="#projects">Explore projects →</a></>
 }

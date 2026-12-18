@@ -1,4 +1,4 @@
-name: Foundation CI
+name: BNB Learning CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -38,6 +38,8 @@ jobs:
         run: npm exec -w @bnb/db -- prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: Seed test curriculum
         run: npm run seed -w @bnb/db
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
       - name: Run authentication, catalog and verification integration tests
         run: |
           npm run dev:api > /tmp/bnb-api.log 2>&1 &
@@ -48,3 +50,4 @@ jobs:
             sleep 1
           done
           node --experimental-strip-types --test --test-concurrency=1 tests/integration/*.test.mjs
+          npm run test:e2e

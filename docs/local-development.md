@@ -58,7 +58,7 @@ npm run worker:runtime -w @bnb/api
 The API must not receive the worker's sandbox token in production. The worker claims jobs from PostgreSQL with an expiring lease; queued jobs expire after 15 minutes. A failed or stale lease cannot grant rewards. The current CI mocks the sandbox adapter and tests actual job/reward transactions on disposable PostgreSQL. Run a controlled live sandbox smoke test before public activation.
 
 ## Rewards and redemption
-Apply the latest migration, then run `npm run seed -w @bnb/db` to create draft examples. No merchandise price, stock or shipping promise is preconfigured; all seeded rewards are inactive. Subscription rewards cannot be published until subscription entitlements are implemented.
+Apply the latest migration, then run `npm run seed -w @bnb/db` to create draft examples. No merchandise price, stock or shipping promise is preconfigured; all seeded rewards are inactive. Subscription rewards can be published after configuring a paid plan, positive credit cost, duration and stock.
 
 Every registration creates a STUDENT role. To grant administrator access, a trusted database operator may run the following against the intended database after checking the exact existing user ID from the account/Prisma Studio (never run for an arbitrary user):
 ```sh
@@ -80,7 +80,7 @@ Sign in as an administrator using the explicitly granted local role described ab
 
 In Curriculum, create a module, then a project draft with difficulty and access plan. Add and order phases/tasks; select a verification template, set XP, and save. The editor shows validation errors and warnings for the saved revision. Publishing requires a valid current revision and confirmation. Drafts are not listed in the public project catalog. New enrollments use the latest published version; old enrollments keep their immutable version and task IDs. The catalog refreshes when opened, focused, and approximately every 20 seconds.
 
-Supported templates: GITHUB_REACT_SETUP (requires the committed React/Vite starter and repository proof) and VITE_RUNTIME (requires the setup task and enabled isolated runtime worker). NONE can be saved in a draft, but not published. One setup checker must be first, and at most one runtime task is allowed. Existing seeded curricula are preserved, including legacy tasks without checkers. Larger projects need additional functional checkers before a new draft is publishable; this prevents awarding completion for unverified requirements. Premium plans remain locked until subscription entitlement work is complete.
+Supported templates: GITHUB_REACT_SETUP (requires the committed React/Vite starter and repository proof) and VITE_RUNTIME (requires the setup task and enabled isolated runtime worker). NONE can be saved in a draft, but not published. One setup checker must be first, and at most one runtime task is allowed. Existing seeded curricula are preserved, including legacy tasks without checkers. Larger projects need additional functional checkers before a new draft is publishable; this prevents awarding completion for unverified requirements. Premium plans require active Plus or Pro membership.
 
 Limits: 25 phases, 25 tasks per phase, 100 tasks overall, 500 XP per task, 256 KiB JSON request limit. A stale draft revision returns 409; close and reopen the editor to reload before saving again.
 
@@ -93,4 +93,23 @@ Admin Postman folder (use a disposable local DB and a local admin session):
 - PUT /api/v1/admin/versions/:id — revision, difficulty, accessTier and ordered phases with task arrays.
 - POST /api/v1/admin/versions/:id/publish — current revision; moves public pointer atomically.
 
-The Rewards and Fulfillment admin tabs use the previously documented reward APIs. Set actual merchandise credit costs and inventory only after deciding fulfillment policy. No automatic shipping or payment is enabled.
+The Rewards and Fulfillment admin tabs use the previously documented reward APIs. Set actual merchandise credit costs and inventory only after deciding fulfillment policy. No automatic shipping is enabled. Paid checkout is disabled by default.
+
+## Subscriptions and payment checkout
+Free accounts have access to free projects. Plus unlocks Plus projects; Pro unlocks both Plus and Pro. The database checks expiry on enrollment, roadmap, task proof, verification and reward completion. Expiry never deletes enrollments, XP, credits or badges. Renewing the same tier extends its previous end date; Plus and Pro passes have independent expiry windows (Pro access takes precedence). The pass is a one-time 30-day purchase, not recurring billing.
+
+The operator sets approved INR prices in paise using PLUS_PRICE_PAISE and PRO_PRICE_PAISE. Blank or invalid values mean the plan cannot be purchased. Do not set live prices until all paid curriculum tasks have working verification templates and the price/refund policies are approved.
+
+For an isolated test database only, configure Razorpay test API credentials and a webhook secret in server environment variables; never expose them to the frontend, commit them publicly, or use live credentials for a test. Set PAYMENTS_ENABLED=true and leave PAYMENTS_ALLOW_LIVE=false. In Razorpay Test Mode configure a payment_link.paid webhook targeting the public backend /api/v1/webhooks/razorpay endpoint. The hosted checkout opens on Razorpay; card/UPI credentials are never entered into BNB Learning. Do not use real money for tests. After completing test checkout, use Check payment in Subscriptions. The signed webhook also reconciles payment automatically. The backend fetches the provider's payment link and matches its reference, ID, amount, currency and paid status before issuing an idempotent grant. A payment intent is persisted before contacting the gateway. If the gateway response is lost, that checkout is retained until expiration rather than creating duplicate links. If a known pending link expires, check its payment status to release the pending checkout.
+
+Routes:
+- GET /api/v1/subscriptions/plans — public plan availability and configured price (paise).
+- GET /api/v1/subscriptions/me — current plan and expiry for signed-in user.
+- GET /api/v1/subscriptions/payments — own payment history.
+- POST /api/v1/subscriptions/checkout — {plan, expectedAmount}; server checks current price. Disabled until configured.
+- POST /api/v1/subscriptions/payments/:id/refresh — reconcile own pending payment.
+- POST /api/v1/webhooks/razorpay — provider callback, authenticated by HMAC of exact raw bytes (no student-session header).
+
+Admin reward editor now accepts subscriptionPlan (PLUS or PRO) and subscriptionDays (1–365). Subscription rewards use the existing credit redemption API without shipping; the debit, inventory decrement, grant and fulfilled audit event all commit together. A fulfilled digital reward cannot be cancelled. Merchandise retains the separate shipping/fulfillment workflow. The seeded Plus reward remains inactive until an admin configures inventory and credits.
+
+Provider documentation: https://razorpay.com/docs/api/payments/payment-links/ and https://razorpay.com/docs/webhooks/validate-test/ . Test-key payments and webhook delivery require a real test account smoke test. CI uses mocked provider responses and disposable PostgreSQL. Refunds, disputes/chargebacks, recurring billing, merchant onboarding, tax and customer cancellation policy are not implemented. Do not enable live payments before those operational requirements, approved pricing, supported curriculum and end-to-end security review are complete. PAYMENTS_ALLOW_LIVE is an additional opt-in switch, not a launch recommendation.

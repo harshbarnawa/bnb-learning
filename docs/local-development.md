@@ -56,3 +56,21 @@ Run the worker separately:
 npm run worker:runtime -w @bnb/api
 ```
 The API must not receive the worker's sandbox token in production. The worker claims jobs from PostgreSQL with an expiring lease; queued jobs expire after 15 minutes. A failed or stale lease cannot grant rewards. The current CI mocks the sandbox adapter and tests actual job/reward transactions on disposable PostgreSQL. Run a controlled live sandbox smoke test before public activation.
+
+## Rewards and redemption
+Apply the latest migration, then run `npm run seed -w @bnb/db` to create draft examples. No merchandise price, stock or shipping promise is preconfigured; all seeded rewards are inactive. Subscription rewards cannot be published until subscription entitlements are implemented.
+
+Every registration creates a STUDENT role. To grant administrator access, a trusted database operator may run the following against the intended database after checking the exact existing user ID from the account/Prisma Studio (never run for an arbitrary user):
+```sh
+npm run admin:grant -w @bnb/api -- <existing-user-id> --confirm
+```
+Admin-only endpoints:
+- GET/POST /api/v1/admin/rewards — list drafts and create a catalog item.
+- PATCH /api/v1/admin/rewards/:id — update title, description, creditCost, stock, active and current revision. Reward slug/kind remain fixed. Stock means unreserved available units.
+- GET /api/v1/admin/redemptions — recent requests, without delivery details.
+- GET /api/v1/admin/redemptions/:id — request details for authorized fulfillment.
+- PATCH /api/v1/admin/redemptions/:id — REQUESTED → PROCESSING → FULFILLED (requires delivery/handover reference); cancellation from either nonterminal state refunds credits and restores stock.
+
+For local testing only, create a small test reward, publish it with a positive credit cost and stock, sign in as a learner with verified credits, and use the Credit redemption Postman folder. POST /api/v1/redemptions requires the displayed credit cost, a unique request UUID, and delivery details. Retrying the same UUID returns the same request. The product price, stock and user credit balance are checked atomically in PostgreSQL. A student can cancel only while REQUESTED. GET /api/v1/redemptions and /api/v1/credits/history return up to 100 recent records for the current account.
+
+Do not publish actual merchandise until shipping regions, inventory, sizing, redemption policy and fulfillment are confirmed. Delivery fields are private, not returned by public catalog or learner history, and cleared after cancellation or fulfillment. Production privacy/retention and delivery policy must be reviewed before launch. No real reward is mailed or delivered automatically. Use only synthetic test delivery data locally.

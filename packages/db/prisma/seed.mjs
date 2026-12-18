@@ -18,5 +18,7 @@ try {
    await tx.project.update({where:{id:p.id},data:{latestVersionId:version.id}});
   }
  });
+ await db.reward.upsert({where:{slug:'bnb-tshirt'},create:{slug:'bnb-tshirt',title:'BNB T-shirt',description:'Board N Byte merchandise. Inventory and sizing will be configured before publication.',kind:'MERCHANDISE'},update:{}});
+ await db.reward.upsert({where:{slug:'plus-30-days'},create:{slug:'plus-30-days',title:'30-day Plus subscription',description:'Thirty days of Plus access after subscription entitlements are implemented.',kind:'SUBSCRIPTION'},update:{}});
  console.log('Starter catalog seeded. Existing published versions preserved.');
 } finally {await db.$disconnect();}

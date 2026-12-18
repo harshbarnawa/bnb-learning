@@ -63,6 +63,10 @@ function validAvatar(value:unknown):value is string|null {
  return m[1]==='png'?b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==='jpeg'?b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255:b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
 }
 app.disable('x-powered-by');
+const proxyHops=Number(process.env.TRUST_PROXY_HOPS??0);
+if(!Number.isInteger(proxyHops)||proxyHops<0||proxyHops>1)throw new Error('TRUST_PROXY_HOPS must be 0 or 1.');
+if(proxyHops)app.set('trust proxy',proxyHops);
+app.use((_req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Cache-Control','no-store');next()});
 // Provider callback uses its own raw-body authentication, not the browser session/header.
 app.post('/api/v1/webhooks/razorpay',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
  await handlePaymentWebhook(db,req.body,req.get('x-razorpay-signature'));return res.sendStatus(200);
@@ -77,7 +81,12 @@ app.use('/api/v1', (req,res,next)=>{
  next();
 });
 const authLimit=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many attempts. Try again later.')}});
-app.get('/api/v1/health',(_req,res)=>res.json({data:{status:'ok',service:'bnb-api',stage:'authentication'}}));
+app.get('/api/v1/health',(_req,res)=>res.json({data:{status:'ok',service:'bnb-api',stage:'learning'}}));
+// Liveness does not depend on the datastore; readiness verifies the actual schema is reachable.
+app.get('/api/v1/ready',async(_req,res)=>{
+ try{await db.$queryRaw`SELECT 1`;await db.learningModule.count();return res.json({data:{status:'ready',service:'bnb-api'}})}
+ catch{return fail(res,503,'DATABASE_UNAVAILABLE','Database is not ready. Try again shortly.')}
+});
 app.post('/api/v1/auth/register',authLimit,async(req,res)=>{
  const {email,username,name,password}=req.body??{};
  if(!emailValid(email)||!userValid(username)||typeof name!=='string'||!name.trim()||name.trim().length>80||!passwordValid(password))return fail(res,400,'INVALID_INPUT','Use a valid email, lowercase username (3–24 characters), name, and password (12–128 characters).');
@@ -292,4 +301,11 @@ app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
 const port=Number(process.env.PORT??4000);
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid PORT');
 if(production&&(!process.env.DATABASE_URL||!process.env.WEB_ORIGIN))throw new Error('Production requires DATABASE_URL and WEB_ORIGIN');
-app.listen(port,process.env.HOST??'127.0.0.1');
+const server=app.listen(port,process.env.HOST??'127.0.0.1',()=>console.log('BNB API listening on port',port));
+let stopping=false;
+function shutdown(){
+ if(stopping)return;stopping=true;
+ const timeout=setTimeout(()=>process.exit(1),15000);timeout.unref();
+ server.close(()=>{void db.$disconnect().finally(()=>{clearTimeout(timeout);process.exit(0)})});
+}
+process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

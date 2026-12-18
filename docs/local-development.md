@@ -1,6 +1,6 @@
 # Local development and testing
 
-Current foundation: this is not yet a complete application.
+The repository contains the learning platform MVP. The local setup uses a disposable PostgreSQL database; hosted launch has additional validation and operational requirements.
 
 ## Prerequisites
 Node.js 22 (at least 22.16), npm, Git, Docker Desktop and optionally Postman or pgAdmin.
@@ -18,6 +18,7 @@ Validate schema and initialize an empty disposable development database:
 npm run db:validate
 npm run db:generate
 npm exec -w @bnb/db -- prisma migrate deploy
+npm run seed -w @bnb/db
 npm exec -w @bnb/db -- prisma studio
 ```
 The committed migration initializes a new database. For a previously initialized database, review migration history before applying it; do not reset a database containing real data. Use migrate dev only for authoring migrations locally.
@@ -32,14 +33,17 @@ npm run dev:web
 API: http://127.0.0.1:4000. Web: Vite prints the URL, normally http://localhost:5173.
 
 ## Postman
-Import postman/BNB-Learning.postman_collection.json. Its baseUrl defaults to the local API. Run Health and Unknown route. Run the Auth lifecycle folder in order against a disposable local database. Postman automatically retains the session cookie; the collection uses local test-only credentials and the x-bnb-request header. Never export real tokens, passwords or production data into the public repo.
+Import postman/BNB-Learning.postman_collection.json. Its baseUrl defaults to the local API. Run Health, Readiness and Unknown route. Run the Auth lifecycle folder in order against a disposable local database. Postman automatically retains the session cookie; the collection uses local test-only credentials and the x-bnb-request header. Never export real tokens, passwords or production data into the public repo.
 
 ## Verification
 ```sh
 npm test
 npm run build
 npm run db:validate
+npx playwright install chromium
+npm run test:e2e
 ```
+The browser tests register synthetic learners and an admin in a disposable database. Never point these tests at a hosted database with real users.
 
 ## Account implementation
 The local Vite server proxies `/api` to Express. Open the frontend and create a test account with a unique email and username. Profile data is stored in PostgreSQL; passwords and session tokens are stored as hashes. Do not use real credentials for development testing. Email verification, OAuth and public account service deployment are pending.

@@ -139,6 +139,30 @@
       ]
     },
     {
+      "name": "Readiness (PostgreSQL schema)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-bnb-request",
+            "value": "1"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/ready"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Database is ready', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Unknown route",
       "request": {
         "method": "GET",

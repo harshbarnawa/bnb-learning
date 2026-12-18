@@ -136,3 +136,16 @@ Phase 9 - Subscriptions and premium access
 - I added the subscription page, plan/expiry view, premium project lock/unlock and admin digital reward fields. Existing BNB light colors remain unchanged.
 - Tests cover expired access, paid/reward grant deduplication, tier rules, payment mismatch and webhook signature verification. CI does not charge money.
 - Live payment smoke test, refund/dispute handling, policies and more advanced project checkers are pending before public paid launch.
+
+Phase 10 - Release readiness
+- I switched the hosting plan to Render free API + Neon free PostgreSQL. Removed Render's expiring 30-day database.
+- Neon keeps stored data when compute sleeps. I will use the secret TLS connection string only on the backend, monitor free quotas and keep backups.
+- The Render health check only checks the API process so it does not keep Neon awake. DB readiness is checked separately when needed.
+- Vercel Hobby is for non-commercial beta use. Live paid subscriptions stay disabled until suitable hosting and payment setup are approved.
+- I added a DB readiness endpoint, safe shutdown, and improved frontend retry during free hosting cold starts.
+- I aligned Node 22 in CI and hosting, set Vercel security headers, and added a dependency audit and Chromium browser test flow.
+- I added React Starter Workshop with one real repository setup check, so a complete small workshop can be earned without a paid runtime worker.
+- I updated README, local setup and deployment docs. Prisma Studio and Postman instructions use disposable credentials/no real student data.
+- Hosting requires Neon account/project access, confirmed Render workspace, reviewed blueprint, actual backend URL, Vercel proxy and hosted verification. Do not claim public launch until these are verified. More functional checkers, email recovery/verification, live payment/runtime tests and durable hosting remain pending.
+
+- I fixed the login/register dashboard transition to avoid an old session guard redirecting the newly signed-in user home; the browser test checks the registration HTTP response before checking the dashboard.

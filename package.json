@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.16.0 <23"
   },
   "workspaces": [
     "apps/*",
@@ -16,6 +16,19 @@
     "dev:api": "npm run dev -w @bnb/api",
     "build": "npm run build -w @bnb/web && npm run build -w @bnb/api",
     "db:validate": "npm run validate -w @bnb/db",
-    "db:generate": "npm run generate -w @bnb/db"
+    "db:generate": "npm run generate -w @bnb/db",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.0",
+      "effect": "^3.22.1"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.6"
+    }
   }
 }

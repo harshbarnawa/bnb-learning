@@ -5,7 +5,7 @@ type CatalogProject={slug:string;title:string;module:{title:string};latestVersio
 type Enrollment={id:string;project:{slug:string;title:string};version:{number:number;difficulty:string;accessTier:string}};
 export function Catalog({account,premium,search,onSignIn}:{account:Account|null;premium:boolean;search:string;onSignIn:()=>void}){
  const [projects,setProjects]=useState<CatalogProject[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState('');
- useEffect(()=>{let live=true;api<CatalogProject[]>('/projects').then(p=>{if(live)setProjects(p)}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[]);
+ useEffect(()=>{let live=true,inFlight=false;const refresh=()=>{if(inFlight)return;inFlight=true;api<CatalogProject[]>('/projects').then(p=>{if(live){setProjects(p);setError('')}}).catch(e=>{if(live)setError(e.message)}).finally(()=>{inFlight=false;if(live)setLoading(false)})};refresh();window.addEventListener('focus',refresh);const timer=window.setInterval(refresh,20000);return()=>{live=false;window.removeEventListener('focus',refresh);window.clearInterval(timer)}},[]);
  async function enroll(slug:string){if(!account){onSignIn();return;}setBusy(slug);setError('');try{const enrolled=await api<{id:string}>('/projects/'+encodeURIComponent(slug)+'/enroll','POST');location.hash='learning/'+enrolled.id}catch(e){setError(e instanceof Error?e.message:'Enrollment failed.')}finally{setBusy('')}}
  const visible=projects.filter(p=>(!premium||p.latestVersion.accessTier!=='FREE')&&[p.title,p.module.title,p.latestVersion.difficulty].join(' ').toLowerCase().includes(search.toLowerCase()));
  if(loading)return <p>Loading projects…</p>;

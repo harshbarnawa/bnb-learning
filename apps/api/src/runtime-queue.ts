@@ -3,9 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {VerificationError,potentialCredits} from './verification.ts';
 
 export const runtimeEnabled=()=>process.env.RUNTIME_VERIFICATION_ENABLED==='true';
-export function hasRuntimeChecker(slug:string,version:number,phase:number,key:string){
- return slug==='todo'&&version===1&&phase===1&&key==='dependencies';
-}
+export function hasRuntimeChecker(checker:string){return checker==='VITE_RUNTIME';}
 export const publicJobSelect={id:true,state:true,message:true,commitSha:true,createdAt:true,updatedAt:true} as const;
 type Evidence={repositoryId:string;repositoryFullName:string;commitSha:string};
 type Tx=Prisma.TransactionClient;
@@ -20,9 +18,9 @@ async function runtimeContext(tx:Tx,userId:string,enrollmentId:string,taskId:str
  const enrollment=await tx.enrollment.findFirst({where:{id:enrollmentId,userId},include:{project:true,version:true,proof:true}});
  const task=enrollment&&await tx.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
  if(!enrollment||!task||enrollment.version.projectId!==enrollment.projectId)throw problem(404,'NOT_FOUND','Task not found.');
- if(enrollment.version.accessTier!=='FREE'||!hasRuntimeChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey))throw problem(409,'CHECK_UNAVAILABLE','This task has no runtime checker.');
- const prerequisite=await tx.taskCompletion.findFirst({where:{enrollmentId,task:{phaseId:task.phaseId,logicalKey:'setup'}}});
- if(!prerequisite||!enrollment.proof?.repositoryId||prerequisite.repositoryId!==enrollment.proof.repositoryId)throw problem(409,'PREREQUISITE_REQUIRED','Verify Initialize React first.');
+ if(enrollment.version.accessTier!=='FREE'||!hasRuntimeChecker(task.checker))throw problem(409,'CHECK_UNAVAILABLE','This task has no runtime checker.');
+ const prerequisite=await tx.taskCompletion.findFirst({where:{enrollmentId,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}}});
+ if(!prerequisite||!enrollment.proof?.repositoryId||prerequisite.repositoryId!==enrollment.proof.repositoryId)throw problem(409,'PREREQUISITE_REQUIRED','Verify the repository setup task first.');
  return {enrollment,task,proof:enrollment.proof};
 }
 export async function expireRuntimeJobs(db:PrismaClient,now=new Date()){

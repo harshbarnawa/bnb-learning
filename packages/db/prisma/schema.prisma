@@ -9,6 +9,11 @@ enum UserRole {
   STUDENT
   ADMIN
 }
+enum TaskChecker {
+  NONE
+  GITHUB_REACT_SETUP
+  VITE_RUNTIME
+}
 enum Difficulty {
   BASIC
   INTERMEDIATE
@@ -39,6 +44,7 @@ model User {
   credits CreditEvent[]
   redemptions Redemption[]
   redemptionEvents RedemptionEvent[]
+  publishedVersions ProjectVersion[]
 }
 model Session {
   id String @id
@@ -75,6 +81,10 @@ model ProjectVersion {
   state PublicationState @default(DRAFT)
   difficulty Difficulty
   accessTier Plan @default(FREE)
+  revision Int @default(1)
+  publishedAt DateTime?
+  publishedById String?
+  publishedBy User? @relation(fields:[publishedById],references:[id],onDelete:SetNull)
   phases Phase[]
   enrollments Enrollment[]
   @@unique([projectId,number])
@@ -98,6 +108,7 @@ model Task {
   instructions String
   xp Int @default(0)
   eligible Boolean @default(true)
+  checker TaskChecker @default(NONE)
   completions TaskCompletion[]
   runtimeJobs RuntimeJob[]
   @@unique([phaseId,position])

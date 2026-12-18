@@ -133,7 +133,8 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  if(row.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  const completed=await db.taskCompletion.findMany({where:{enrollmentId:row.id},select:{taskId:true}});
  const ids=new Set(completed.map(c=>c.taskId));
- const phases=row.version.phases.map(p=>({...p,completed:p.tasks.length>0&&p.tasks.every(t=>ids.has(t.id)),tasks:p.tasks.map(t=>({...t,verified:ids.has(t.id)}))}));
+ let nextUnlocked=true;
+ const phases=row.version.phases.map(p=>{const unlocked=nextUnlocked,completed=p.tasks.length>0&&p.tasks.every(t=>ids.has(t.id));nextUnlocked=unlocked&&completed;return {...p,unlocked,completed,tasks:p.tasks.map(t=>({...t,verified:ids.has(t.id)}))};});
  return res.json({data:{...row,version:{...row.version,phases}}});
 });
 // Task instructions are scoped to the authenticated student's pinned curriculum.
@@ -144,6 +145,12 @@ async function verificationContext(enrollmentId:string|string[],taskId:string|st
  if(enrollment.version.accessTier!=='FREE')throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  const task=await db.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
  if(!task)throw new VerificationError(404,'NOT_FOUND','Task not found in your project.');
+ const preceding=await db.phase.findMany({where:{versionId:enrollment.versionId,position:{lt:task.phase.position}},select:{tasks:{select:{id:true}}}});
+ if(preceding.length){
+  const required=preceding.flatMap(p=>p.tasks.map(t=>t.id));
+  const verifiedCount=await db.taskCompletion.count({where:{enrollmentId:enrollment.id,taskId:{in:required}}});
+  if(preceding.some(p=>p.tasks.length===0)||verifiedCount!==required.length)throw new VerificationError(409,'PHASE_LOCKED','Verify every task in the previous phases to unlock this phase.');
+ }
  return {enrollment,task,available:hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey),runtime:hasRuntimeChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey)};
 }
 const completionSelect={commitSha:true,xp:true,credits:true,verifiedAt:true} as const;

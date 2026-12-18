@@ -13,8 +13,8 @@ try {
   for(const c of curricula){
    const p=await tx.project.upsert({where:{slug:c.slug},create:{slug:c.slug,title:c.title,moduleId:module.id},update:{}});
    // Never overwrite published content or replace an administrator's latest version.
-   if(p.latestVersionId)continue;
-   const version=await tx.projectVersion.create({data:{projectId:p.id,number:1,state:'PUBLISHED',difficulty:c.difficulty,accessTier:c.accessTier,phases:{create:c.phases.map((phase,i)=>({title:phase.title,position:i+1,tasks:{create:phase.tasks.map(([logicalKey,title,instructions],j)=>({logicalKey,title,instructions,position:j+1,xp:50}))}}))}}});
+   if(p.latestVersionId||await tx.projectVersion.count({where:{projectId:p.id}}))continue;
+   const version=await tx.projectVersion.create({data:{projectId:p.id,number:1,state:'PUBLISHED',difficulty:c.difficulty,accessTier:c.accessTier,phases:{create:c.phases.map((phase,i)=>({title:phase.title,position:i+1,tasks:{create:phase.tasks.map(([logicalKey,title,instructions],j)=>({logicalKey,title,instructions,position:j+1,xp:50,checker:c.slug==='todo'&&i===0?(logicalKey==='setup'?'GITHUB_REACT_SETUP':logicalKey==='dependencies'?'VITE_RUNTIME':'NONE'):'NONE'}))}}))}}});
    await tx.project.update({where:{id:p.id},data:{latestVersionId:version.id}});
   }
  });

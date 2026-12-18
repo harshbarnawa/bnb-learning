@@ -37,10 +37,10 @@ test('static evidence checks proof, default branch commit and the Vite React fil
  await assert.rejects(verifyGithubEvidence(submission,'proof-123',async()=>new Response('x'.repeat(200000))),{code:'CHECK_FAILED'});
 });
 test('only implemented static starter tasks can complete; credit rules are shared',()=>{
- assert.equal(hasStaticChecker('todo',1,1,'setup'),true);
- assert.equal(hasStaticChecker('todo',1,1,'dependencies'),false);
- assert.equal(hasStaticChecker('todo',2,1,'setup'),false);
- assert.equal(hasStaticChecker('notes',1,1,'setup'),false);
+ assert.equal(hasStaticChecker('GITHUB_REACT_SETUP'),true);
+ assert.equal(hasStaticChecker('VITE_RUNTIME'),false);
+ assert.equal(hasStaticChecker('NONE'),false);
+ assert.equal(hasStaticChecker('unknown'),false);
  assert.equal(potentialCredits('BASIC',true),1);
  assert.equal(potentialCredits('INTERMEDIATE',true),2);
  assert.equal(potentialCredits('ADVANCED',true),5);

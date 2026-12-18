@@ -24,6 +24,9 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
  const enrollmentId=e.data.data.id;
  const taskId=own.data.data.version.phases[0].tasks[0].id;
  const taskPath='/enrollments/'+enrollmentId+'/tasks/'+taskId;
+ const laterTaskPath='/enrollments/'+enrollmentId+'/tasks/'+own.data.data.version.phases[1].tasks[0].id;
+ assert.equal(own.data.data.version.phases[0].unlocked,true);assert.equal(own.data.data.version.phases[1].unlocked,false);
+ assert.equal((await call(laterTaskPath,'GET',undefined,ca)).r.status,409);
  assert.equal((await call(taskPath)).r.status,401);
  assert.equal((await call(taskPath,'GET',undefined,cb)).r.status,404);
  const detail=await call(taskPath,'GET',undefined,ca);
@@ -108,6 +111,7 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
   assert.equal(JSON.stringify(summary).includes('instructions'),false);
   assert.equal(JSON.stringify(summary).includes(proof.data.data.token),false);
   const finishedRoadmap=await call('/enrollments/'+enrollmentId,'GET',undefined,ca);assert.equal(finishedRoadmap.data.data.version.phases[0].completed,true);assert.equal(finishedRoadmap.data.data.version.phases[1].completed,false);
+  assert.equal(finishedRoadmap.data.data.version.phases[1].unlocked,true);assert.equal((await call(laterTaskPath,'GET',undefined,ca)).r.status,200);
 
  }finally{await db.$disconnect()}
 });

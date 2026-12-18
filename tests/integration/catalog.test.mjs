@@ -96,6 +96,17 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
   assert.equal(await finishRuntimeJob(db,finalJob.id,finalJob.leaseToken,{state:'PASSED',message:'Duplicate'}),false);
   const runtimeResult=await call(runtimePath,'GET',undefined,ca);assert.equal(runtimeResult.data.data.runtimeJob.state,'PASSED');assert.equal(runtimeResult.data.data.verificationStatus,'VERIFIED');
   const finishedStats=await call('/dashboard','GET',undefined,ca);assert.equal(finishedStats.data.data.credits,2);assert.equal(finishedStats.data.data.xp,100);
+  const summary=finishedStats.data.data;
+  assert.equal(summary.level,1);assert.equal(summary.levelProgress,40);assert.equal(summary.verifiedTasks,2);
+  assert.equal(summary.activity.days.length,365);assert.equal(summary.activity.verifiedLast365,2);assert.ok(summary.activity.currentStreak>=1);
+  assert.equal(summary.achievements.find(a=>a.id==='first-step').unlocked,true);
+  assert.equal(summary.achievements.find(a=>a.id==='project-first').unlocked,false);
+  assert.equal(summary.projects.find(p=>p.enrollmentId===enrollmentId).verifiedTasks,2);
+  assert.equal(summary.completedProjects,0);assert.deepEqual(summary.projectBadges,[]);
+  const privateStats=(await call('/dashboard','GET',undefined,cb)).data.data;
+  assert.equal(privateStats.xp,0);assert.equal(privateStats.activity.verifiedLast365,0);assert.ok(privateStats.achievements.every(a=>!a.unlocked));assert.deepEqual(privateStats.projectBadges,[]);
+  assert.equal(JSON.stringify(summary).includes('instructions'),false);
+  assert.equal(JSON.stringify(summary).includes(proof.data.data.token),false);
   const finishedRoadmap=await call('/enrollments/'+enrollmentId,'GET',undefined,ca);assert.equal(finishedRoadmap.data.data.version.phases[0].completed,true);assert.equal(finishedRoadmap.data.data.version.phases[1].completed,false);
 
  }finally{await db.$disconnect()}

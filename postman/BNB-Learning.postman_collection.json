@@ -96,6 +96,26 @@
     {
       "key": "cmsProjectSlug",
       "value": ""
+    },
+    {
+      "key": "checkoutId",
+      "value": ""
+    },
+    {
+      "key": "subscriptionPricePaise",
+      "value": "0"
+    },
+    {
+      "key": "subscriptionRewardId",
+      "value": ""
+    },
+    {
+      "key": "subscriptionRewardCost",
+      "value": "0"
+    },
+    {
+      "key": "subscriptionRequestId",
+      "value": ""
     }
   ],
   "item": [
@@ -1048,6 +1068,152 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions (local or Razorpay TEST mode only)",
+      "description": "Sign in first. Do not run checkout with live keys. Real gateway is disabled by default. Set approved test cost from plan list and use disposable DB. Credit reward requires locally configured active reward and sufficient credits.",
+      "item": [
+        {
+          "name": "List plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/plans"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const p=pm.response.json().data.find(x=>x.plan==='PLUS'); if(p?.amount)pm.collectionVariables.set('subscriptionPricePaise',p.amount);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My plan and expiry",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/me"
+          }
+        },
+        {
+          "name": "Create Plus test checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plan\":\"PLUS\",\"expectedAmount\":{{subscriptionPricePaise}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200)pm.collectionVariables.set('checkoutId',pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My payment history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/payments"
+          }
+        },
+        {
+          "name": "Reconcile test checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/payments/{{checkoutId}}/refresh"
+          }
+        },
+        {
+          "name": "Redeem digital subscription reward",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/redemptions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rewardId\":\"{{subscriptionRewardId}}\",\"expectedCreditCost\":{{subscriptionRewardCost}},\"idempotencyKey\":\"{{subscriptionRequestId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('subscriptionRequestId'))pm.collectionVariables.set('subscriptionRequestId',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read membership after payment or reward",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/subscriptions/me"
+          }
         }
       ]
     }

@@ -45,6 +45,8 @@ model User {
   redemptions Redemption[]
   redemptionEvents RedemptionEvent[]
   publishedVersions ProjectVersion[]
+  subscriptionGrants SubscriptionGrant[]
+  paymentCheckouts PaymentCheckout[]
 }
 model Session {
   id String @id
@@ -205,6 +207,8 @@ model Reward {
   title String
   description String
   kind RewardKind
+  subscriptionPlan Plan?
+  subscriptionDays Int?
   creditCost Int @default(0)
   stock Int @default(0)
   active Boolean @default(false)
@@ -245,4 +249,42 @@ model RedemptionEvent {
   status RedemptionStatus
   createdAt DateTime @default(now())
   @@index([redemptionId,createdAt])
+}
+
+enum CheckoutState {
+  CREATING
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+}
+model SubscriptionGrant {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+  plan Plan
+  sourceKey String @unique
+  startsAt DateTime
+  endsAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId,plan,endsAt])
+}
+model PaymentCheckout {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+  plan Plan
+  amount Int
+  currency String @default("INR")
+  days Int @default(30)
+  mode String
+  state CheckoutState @default(CREATING)
+  activeKey String? @unique
+  providerId String? @unique
+  checkoutUrl String?
+  expiresAt DateTime
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId,createdAt])
 }

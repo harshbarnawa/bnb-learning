@@ -9,6 +9,7 @@ import { Catalog } from './catalog';
 import { LearningWorkspace } from './learning';
 import { AdminDashboard } from './admin';
 import { Subscriptions } from './subscriptions';
+import {ApiError} from './api';
 
 const projects = [
  {id:'todo',name:'Todo App',icon:'✓',level:'Basic',premium:false,description:'Build a task manager from scratch with React.',skills:['React','JavaScript','CSS'],credits:1},
@@ -42,7 +43,20 @@ function ProjectCard({project,onTry}:{project:Project,onTry:()=>void}){return <a
 function App(){
  const [page,setPage]=useState<Page>(pageFromHash);const [learningId,setLearningId]=useState(learningIdFromHash);const [selected,setSelected]=useState<Project>(projects[0]);const [showAuth,setShowAuth]=useState(false);const [search,setSearch]=useState('');const [mobile,setMobile]=useState(false);
  const [account,setAccount]=useState<Account|null>(null);const [sessionReady,setSessionReady]=useState(false);const [serviceReady,setServiceReady]=useState(false);const [authMode,setAuthMode]=useState<'login'|'register'>('login');const [accountError,setAccountError]=useState('');
- useEffect(()=>{let live=true;api<{status:string}>('/health').then(()=>{if(live)setServiceReady(true)}).catch(()=>{});api<Account>('/auth/me').then(a=>{if(live)setAccount(a)}).catch(()=>{}).finally(()=>{if(live)setSessionReady(true)});return()=>{live=false}},[]);
+ const [serviceAttempt,setServiceAttempt]=useState(0);
+ useEffect(()=>{
+  let live=true,timer:number|undefined;
+  async function connect(){
+   try{
+    await api<{status:string}>('/ready','GET',undefined,AbortSignal.timeout(15000));
+    let user:Account|null=null;
+    try{user=await api<Account>('/auth/me','GET',undefined,AbortSignal.timeout(12000))}
+    catch(e){if(!(e instanceof ApiError&&e.status===401))throw e}
+    if(live){setAccount(user);setServiceReady(true);setSessionReady(true)}
+   }catch{if(live){setServiceReady(false);timer=window.setTimeout(connect,8000)}}
+  }
+  void connect();return()=>{live=false;if(timer!==undefined)window.clearTimeout(timer)}
+ },[serviceAttempt]);
  function openAuth(mode:'login'|'register'='login'){setAuthMode(mode);setShowAuth(true);}
  async function logout(){try{await api('/auth/logout','POST');setAccount(null);location.hash='home';setPage('home');setAccountError('')}catch(e){setAccountError(e instanceof Error?e.message:'Sign out failed.')}}
  useEffect(()=>{const f=()=>{if(!sessionReady)return;if(!account&&privatePages.includes(requestedPage())){setShowAuth(true);history.replaceState(null,'','#home');}setPage(pageFromHash());setLearningId(learningIdFromHash());setMobile(false);window.scrollTo(0,0);};f();window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[account,sessionReady]);
@@ -57,12 +71,12 @@ function App(){
  <div className="playground"><div className="playground-info"><div className="tags"><span>{selected.level}</span><span>{selected.premium?'🔒 Premium course':'Free course'}</span></div><h3>{selected.name}</h3><p>{selected.description}</p><div className="skills">{selected.skills.map(s=><span key={s}>{s}</span>)}</div><p className="small">Try the interactive preview. Demo actions do not earn XP or credits.</p><button className="primary" onClick={()=>document.getElementById('demo-panel')?.focus()}>Try it yourself →</button><a className="text-link" href={selected.premium?'#subscriptions':'#projects'}>{selected.premium?'Subscribe to unlock the course':'Explore guided projects'} →</a></div><div id="demo-panel" className="browser" tabIndex={-1}><div className="browser-bar"><i/><i/><i/><span>{selected.name} / interactive preview</span></div><Demo key={selected.id} project={selected}/></div></div></section>
  
  {!account&&<section className="account-cta"><div><span className="eyebrow">YOUR LEARNING JOURNEY</span><h2>Build today. Pick up tomorrow.</h2><p>A free account will keep your projects, XP, credits and learning streak together.</p><ul className="benefits"><li>Verified progress</li><li>Project badges</li><li>XP and streaks</li><li>Redeemable credits</li></ul></div><div className="account-actions"><h3>Make it your own.</h3><p>Explore the playground without an account.</p><button className="primary" onClick={()=>openAuth()}>Sign in</button><button onClick={()=>openAuth('register')}>Create an account</button></div></section>}</>}
- {(page==='projects'||page==='premium')&&<><div className="page-heading"><span className="eyebrow">MERN STACK</span><h1>{page==='premium'?'Premium projects':'Project library'}</h1><p>Browse published learning projects and start building.</p></div><label className="filter">Filter projects<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name or skill"/></label>{serviceReady?<Catalog account={account} premium={page==='premium'} search={search} onSignIn={()=>openAuth()}/>:<><p>Live catalog is unavailable. Explore these local demo previews.</p><div className="project-grid">{visible.map(p=><ProjectCard key={p.id} project={p} onTry={()=>openDemo(p)}/>)}</div>{!visible.length&&<p>No matching projects.</p>}</>}</>}
+ {(page==='projects'||page==='premium')&&<><div className="page-heading"><span className="eyebrow">MERN STACK</span><h1>{page==='premium'?'Premium projects':'Project library'}</h1><p>Browse published learning projects and start building.</p></div><label className="filter">Filter projects<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name or skill"/></label>{serviceReady?<Catalog account={account} premium={page==='premium'} search={search} onSignIn={()=>openAuth()}/>:<><p>Connecting to the learning service. You can explore local demo previews while it starts.</p><div className="project-grid">{visible.map(p=><ProjectCard key={p.id} project={p} onTry={()=>openDemo(p)}/>)}</div>{!visible.length&&<p>No matching projects.</p>}</>}</>}
 
  {page==='rewards'&&<RewardsPage account={account} onSignIn={()=>openAuth()}/>}
  {page==='subscriptions'&&<Subscriptions key={account?.id??'guest'} account={account} onSignIn={()=>openAuth()}/>} 
 
  </main><footer><div className="footer-grid"><div><Brand/><p>Practical learning for the next generation of developers.</p><a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">Board N Byte ↗</a></div><div><h3>Learn</h3><a href="#projects">Project library</a><a href="#rewards">XP &amp; Rewards</a></div><div><h3>Explore</h3><a href="#premium">Premium projects</a><a href="#subscriptions">Subscriptions</a></div><div><h3>Connect</h3><a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">Visit Board N Byte ↗</a></div></div><div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved.</div></footer></div>
- {showAuth&&<div className="overlay" onClick={()=>setShowAuth(false)}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={e=>e.stopPropagation()}><button className="close" autoFocus onClick={()=>setShowAuth(false)} aria-label="Close">×</button><Brand/><h2 id="auth-title">{authMode==='register'?'Create your BNB account':'Sign in to BNB Learning'}</h2>{serviceReady?<AuthForm mode={authMode} onMode={()=>setAuthMode(m=>m==='login'?'register':'login')} onSuccess={a=>{setAccount(a);setShowAuth(false);location.hash='dashboard';setPage('dashboard')}}/>:<><p>Account service is currently unavailable. You can still explore projects.</p><button className="primary" onClick={()=>setShowAuth(false)}>Continue exploring</button></>}</section></div>}</>;
+ {showAuth&&<div className="overlay" onClick={()=>setShowAuth(false)}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={e=>e.stopPropagation()}><button className="close" autoFocus onClick={()=>setShowAuth(false)} aria-label="Close">×</button><Brand/><h2 id="auth-title">{authMode==='register'?'Create your BNB account':'Sign in to BNB Learning'}</h2>{serviceReady?<AuthForm mode={authMode} onMode={()=>setAuthMode(m=>m==='login'?'register':'login')} onSuccess={a=>{setAccount(a);setShowAuth(false);location.hash='dashboard';setPage('dashboard')}}/>:<><p>Connecting to the account service. Free hosting may need a moment to wake up.</p><button onClick={()=>setServiceAttempt(n=>n+1)}>Retry connection</button><button className="primary" onClick={()=>setShowAuth(false)}>Continue exploring</button></>}</section></div>}</>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

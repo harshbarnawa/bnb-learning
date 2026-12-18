@@ -6,6 +6,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
 import {runtimeEnabled,hasRuntimeChecker,publicJobSelect,queueRuntimeJob,expireRuntimeJobs} from './runtime-queue.ts';
+import {CmsError,overview,listModules,createModule,listProjects,createProject,newDraft,readVersion,saveDraft,publishDraft} from './cms.ts';
 import {getLearningProgress} from './progress.ts';
 import {RewardError,parseRedemption,parseFulfillment,listRewards,listRedemptions,creditHistory,redeemReward,transitionRedemption,adminRewards,createReward,updateReward,adminRedemptions,adminRedemption} from './rewards.ts';
 
@@ -152,7 +153,7 @@ async function verificationContext(enrollmentId:string|string[],taskId:string|st
   const verifiedCount=await db.taskCompletion.count({where:{enrollmentId:enrollment.id,taskId:{in:required}}});
   if(preceding.some(p=>p.tasks.length===0)||verifiedCount!==required.length)throw new VerificationError(409,'PHASE_LOCKED','Verify every task in the previous phases to unlock this phase.');
  }
- return {enrollment,task,available:hasStaticChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey),runtime:hasRuntimeChecker(enrollment.project.slug,enrollment.version.number,task.phase.position,task.logicalKey)};
+ return {enrollment,task,available:hasStaticChecker(task.checker),runtime:hasRuntimeChecker(task.checker)};
 }
 const completionSelect={commitSha:true,xp:true,credits:true,verifiedAt:true} as const;
 app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
@@ -162,10 +163,10 @@ app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
  const [completion,proof,prerequisite,runtimeJob]=await Promise.all([
   db.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:enrollment.id,taskId:task.id}},select:completionSelect}),
   available||runtime?db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id},select:{token:true,repositoryFullName:true}}):null,
-  runtime?db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{phaseId:task.phaseId,logicalKey:'setup'}},select:{id:true}}):null,
+  runtime?db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}},select:{id:true}}):null,
   runtime?db.runtimeJob.findFirst({where:{enrollmentId:enrollment.id,taskId:task.id},orderBy:{createdAt:'desc'},select:publicJobSelect}):null
  ]);
- return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify Initialize React first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify the GitHub setup task first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
 });
 app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -182,8 +183,8 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,re
  if(existing)return res.json({data:{status:'VERIFIED',alreadyVerified:true,completion:existing}});
  if(runtime){
   if(!runtimeEnabled())return fail(res,503,'RUNTIME_DISABLED','Runtime verification is not enabled yet.');
-  const prerequisite=await db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{phaseId:task.phaseId,logicalKey:'setup'}}});
-  if(!prerequisite)return fail(res,409,'PREREQUISITE_REQUIRED','Verify Initialize React first.');
+  const prerequisite=await db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}}});
+  if(!prerequisite)return fail(res,409,'PREREQUISITE_REQUIRED','Verify the GitHub setup task first.');
   await expireRuntimeJobs(db);
   const pending=await db.runtimeJob.findUnique({where:{activeKey:enrollment.id+':'+task.id},select:publicJobSelect});
   if(pending)return res.status(202).json({data:{status:pending.state,job:pending}});
@@ -225,6 +226,21 @@ app.use('/api/v1/admin',async(req,res,next)=>{
  if(user.role!=='ADMIN')return fail(res,403,'ADMIN_REQUIRED','Administrator access required.');
  res.locals.adminId=user.id;next();
 });
+app.get('/api/v1/admin/overview',async(_req,res)=>res.json({data:await overview(db)}));
+app.get('/api/v1/admin/modules',async(_req,res)=>res.json({data:await listModules(db)}));
+app.post('/api/v1/admin/modules',async(req,res)=>{
+ try{return res.status(201).json({data:await createModule(db,req.body)})}
+ catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'SLUG_EXISTS','This module slug already exists.');throw e}
+});
+app.get('/api/v1/admin/projects',async(_req,res)=>res.json({data:await listProjects(db)}));
+app.post('/api/v1/admin/projects',async(req,res)=>{
+ try{return res.status(201).json({data:await createProject(db,req.body)})}
+ catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'SLUG_EXISTS','This project slug already exists.');throw e}
+});
+app.post('/api/v1/admin/projects/:id/drafts',async(req,res)=>res.status(201).json({data:await newDraft(db,req.params.id)}));
+app.get('/api/v1/admin/versions/:id',async(req,res)=>res.json({data:await readVersion(db,req.params.id)}));
+app.put('/api/v1/admin/versions/:id',async(req,res)=>res.json({data:await saveDraft(db,req.params.id,req.body)}));
+app.post('/api/v1/admin/versions/:id/publish',async(req,res)=>res.json({data:await publishDraft(db,req.params.id,String(res.locals.adminId),req.body)}));
 app.get('/api/v1/admin/rewards',async(_req,res)=>res.json({data:await adminRewards(db)}));
 app.post('/api/v1/admin/rewards',async(req,res)=>{
  try{return res.status(201).json({data:await createReward(db,req.body)})}
@@ -239,7 +255,7 @@ app.patch('/api/v1/admin/redemptions/:id',async(req,res)=>{
 });
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
- if(err instanceof VerificationError||err instanceof RewardError)return fail(res,err.status,err.code,err.message);
+ if(err instanceof VerificationError||err instanceof RewardError||err instanceof CmsError)return fail(res,err.status,err.code,err.message);
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');
  if(err && typeof err==='object' && 'status' in err && err.status===400)return fail(res,400,'INVALID_JSON','Invalid request body.');
  if(err && typeof err==='object' && 'status' in err && err.status===413)return fail(res,413,'BODY_TOO_LARGE','Request is too large.');

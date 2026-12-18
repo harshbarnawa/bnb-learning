@@ -3,7 +3,7 @@ import type {FormEvent} from 'react';
 import {api} from './account';
 
 type TaskSummary={id:string;title:string;position:number;xp:number;verified:boolean};
-type Phase={id:string;title:string;position:number;completed:boolean;tasks:TaskSummary[]};
+type Phase={id:string;title:string;position:number;completed:boolean;unlocked:boolean;tasks:TaskSummary[]};
 type Roadmap={id:string;project:{title:string;slug:string};version:{number:number;phases:Phase[]}};
 type Proof={token:string;repositoryFullName:string|null};
 type Completion={commitSha:string;xp:number;credits:number;verifiedAt:string};
@@ -39,7 +39,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  useEffect(()=>{
   let active=true;
   setRoadmap(null);setRoadmapError('');setSelected('');
-  api<Roadmap>(base).then(r=>{if(active){setRoadmap(r);setSelected(r.version.phases.flatMap(p=>p.tasks)[0]?.id??'')}})
+  api<Roadmap>(base).then(r=>{if(active){setRoadmap(r);const accessible=r.version.phases.filter(p=>p.unlocked).flatMap(p=>p.tasks);setSelected((accessible.find(t=>!t.verified)??accessible[0])?.id??'')}})
   .catch(e=>{if(active)setRoadmapError(e instanceof Error?e.message:'Could not load project.')});
   return()=>{active=false};
  },[base,roadmapRetry]);
@@ -71,7 +71,8 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  const tasks=roadmap?.version.phases.flatMap(p=>p.tasks)??[];
  const totalVerified=tasks.filter(t=>t.verified).length;
  function refreshVerified(){setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}
- const index=tasks.findIndex(t=>t.id===selected);
+ const accessibleTasks=roadmap?.version.phases.filter(p=>p.unlocked).flatMap(p=>p.tasks)??[];
+ const index=tasks.findIndex(t=>t.id===selected),accessibleIndex=accessibleTasks.findIndex(t=>t.id===selected);
  const current=detail?.id===selected?detail:null;
  return <>
   <a href="#dashboard" className="text-link">← My projects</a>
@@ -81,8 +82,8 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
     <aside className="learning-outline" aria-label="Project phases">
      <h2>Project roadmap</h2>
      {roadmap.version.phases.map(p=><div className="learning-phase" key={p.id}>
-      <h3>{p.completed?'✓ ':''}Phase {p.position} · {p.title}</h3>
-      {p.tasks.map(t=><button key={t.id} className={'learning-task'+(selected===t.id?' selected':'')} aria-current={selected===t.id?'step':undefined} onClick={()=>setSelected(t.id)}><span aria-hidden="true" className={'task-indicator'+(t.verified?' verified':'')}>{t.verified?'✓':'○'}</span><span>{t.title}{t.verified&&<span className="sr-only"> (verified)</span>}</span></button>)}
+      <h3>{p.completed?'✓ ':!p.unlocked?'🔒 ':''}Phase {p.position} · {p.title}</h3>{!p.unlocked&&<small>Complete the previous phase to unlock.</small>}
+      {p.tasks.map(t=><button key={t.id} className={'learning-task'+(selected===t.id?' selected':'')} aria-current={selected===t.id?'step':undefined} disabled={!p.unlocked} onClick={()=>setSelected(t.id)}><span aria-hidden="true" className={'task-indicator'+(t.verified?' verified':'')}>{t.verified?'✓':'○'}</span><span>{t.title}{t.verified&&<span className="sr-only"> (verified)</span>}</span></button>)}
      </div>)}
     </aside>
     <section className="learning-content" aria-label="Task instructions">
@@ -90,7 +91,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
       <div className="learning-task-header"><small>Phase {current.phase.position} · Task {index+1} of {tasks.length}</small><h2>{current.title}</h2><div className="tags"><span>{current.verificationStatus==='VERIFIED'?'✓ Verified':'Not verified'}</span><span>+{current.xp} XP</span><span>+{current.potentialCredits} {current.potentialCredits===1?'credit':'credits'}</span></div></div>
       <div className="learning-instructions"><h3>What to build</h3><p>{current.instructions}</p></div>
       <VerificationPanel key={current.id} task={current} base={base} onVerified={refreshVerified}/>
-      <div className="learning-navigation"><button disabled={index<=0} onClick={()=>setSelected(tasks[index-1].id)}>← Previous task</button><button className="primary" disabled={index<0||index===tasks.length-1} onClick={()=>setSelected(tasks[index+1].id)}>Next task →</button></div>
+      <div className="learning-navigation"><button disabled={accessibleIndex<=0} onClick={()=>setSelected(accessibleTasks[accessibleIndex-1].id)}>← Previous task</button><button className="primary" disabled={accessibleIndex<0||accessibleIndex===accessibleTasks.length-1} onClick={()=>setSelected(accessibleTasks[accessibleIndex+1].id)}>Next task →</button></div>
      </>}
     </section>
    </div>}

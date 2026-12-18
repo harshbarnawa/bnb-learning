@@ -58,7 +58,7 @@ export function validateDraft(draft:Draft,runtimeReady:boolean){
  if(setups.length!==1||tasks[0]?.t.checker!=='GITHUB_REACT_SETUP')blockers.push('Use exactly one GitHub React setup checker as the first task.');
  if(runtimes.length>1)blockers.push('Only one Vite runtime checker is supported per project version.');
  if(runtimes.length&&!runtimeReady)blockers.push('Runtime verification is disabled. Enable and test the isolated worker before publishing this curriculum.');
- if(draft.accessTier!=='FREE')warnings.push('Premium content remains subscription-locked until billing entitlements are enabled.');
+ if(draft.accessTier!=='FREE')warnings.push('Premium content requires the configured subscription tier.');
  warnings.push('The available templates verify committed Vite/React setup and optional installation/build/HTTP response, not custom app features. Functional checker templates are pending.');
  return {valid:blockers.length===0,blockers,warnings,phaseCount:draft.phases.length,taskCount:tasks.length};
 }

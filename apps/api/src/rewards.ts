@@ -26,7 +26,7 @@ export function parseRewardSettings(body:unknown,kind:RewardKind){
 export function parseRewardCreate(body:unknown){
  const data=obj(body);
  if(typeof data.slug!=='string'||! /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.slug)||data.slug.length>60||!(data.kind==='MERCHANDISE'||data.kind==='SUBSCRIPTION'))throw fail(400,'INVALID_REWARD_INPUT','Use a unique lowercase reward slug and valid reward kind.');
- return {slug:data.slug,kind:data.kind,...parseRewardSettings(data,data.kind)};
+ return {slug:data.slug,kind:data.kind as RewardKind,...parseRewardSettings(data,data.kind)};
 }
 export function parseFulfillment(body:unknown){
  const data=obj(body);

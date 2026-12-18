@@ -7,6 +7,8 @@ import { promisify } from 'node:util';
 import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
 import {runtimeEnabled,hasRuntimeChecker,publicJobSelect,queueRuntimeJob,expireRuntimeJobs} from './runtime-queue.ts';
 import {CmsError,overview,listModules,createModule,listProjects,createProject,newDraft,readVersion,saveDraft,publishDraft} from './cms.ts';
+import {SubscriptionError,membership,canAccess} from './subscriptions.ts';
+import {plans,createCheckout,paymentHistory,refreshCheckout,handlePaymentWebhook} from './payments.ts';
 import {getLearningProgress} from './progress.ts';
 import {RewardError,parseRedemption,parseFulfillment,listRewards,listRedemptions,creditHistory,redeemReward,transitionRedemption,adminRewards,createReward,updateReward,adminRedemptions,adminRedemption} from './rewards.ts';
 
@@ -61,6 +63,10 @@ function validAvatar(value:unknown):value is string|null {
  return m[1]==='png'?b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==='jpeg'?b.length>=3&&b[0]===255&&b[1]===216&&b[2]===255:b.length>=12&&b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
 }
 app.disable('x-powered-by');
+// Provider callback uses its own raw-body authentication, not the browser session/header.
+app.post('/api/v1/webhooks/razorpay',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
+ await handlePaymentWebhook(db,req.body,req.get('x-razorpay-signature'));return res.sendStatus(200);
+});
 app.use(express.json({limit:'256kb'}));
 app.use('/api/v1', (req,res,next)=>{
  res.set('Cache-Control','no-store');
@@ -110,6 +116,24 @@ app.get('/api/v1/modules',async(_req,res)=>{
  const modules=await db.learningModule.findMany({orderBy:{title:'asc'},select:{id:true,slug:true,title:true,projects:{where:{latestVersion:{is:{state:'PUBLISHED'}}},select:{slug:true,title:true}}}});
  return res.json({data:modules});
 });
+app.get('/api/v1/subscriptions/plans',(_req,res)=>res.json({data:plans()}));
+app.get('/api/v1/subscriptions/me',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await membership(db,user.id)});
+});
+app.get('/api/v1/subscriptions/payments',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await paymentHistory(db,user.id)});
+});
+const paymentLimit=rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>fail(res,429,'RATE_LIMITED','Too many payment requests. Try again later.')});
+app.post('/api/v1/subscriptions/checkout',paymentLimit,async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await createCheckout(db,user.id,req.body)});
+});
+app.post('/api/v1/subscriptions/payments/:id/refresh',paymentLimit,async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await refreshCheckout(db,user.id,req.params.id)});
+});
 app.get('/api/v1/projects',async(_req,res)=>{
  const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,_count:{select:{tasks:true}}}}}}}});
  return res.json({data:projects});
@@ -118,8 +142,10 @@ app.post('/api/v1/projects/:slug/enroll',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  const project=await db.project.findUnique({where:{slug:req.params.slug},include:{latestVersion:true}});
  if(!project?.latestVersion||project.latestVersion.state!=='PUBLISHED'||project.latestVersion.projectId!==project.id)return fail(res,404,'NOT_FOUND','Project not available.');
- // Paid entitlements are deliberately fail-closed until billing is implemented.
- if(project.latestVersion.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ // Existing enrollments retain the tier of their pinned curriculum.
+ const prior=await db.enrollment.findUnique({where:{userId_projectId:{userId:user.id,projectId:project.id}},include:{version:true}});
+ if(!await canAccess(db,user.id,prior?.version.accessTier??project.latestVersion.accessTier))return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription for this plan is required.');
+ if(prior)return res.json({data:{id:prior.id,projectId:prior.projectId,versionId:prior.versionId,createdAt:prior.createdAt}});
  const enrollment=await db.enrollment.upsert({where:{userId_projectId:{userId:user.id,projectId:project.id}},create:{userId:user.id,projectId:project.id,versionId:project.latestVersion.id},update:{},select:{id:true,projectId:true,versionId:true,createdAt:true}});
  return res.json({data:enrollment});
 });
@@ -132,7 +158,7 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  const row=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{id:true,project:{select:{title:true,slug:true}},version:{select:{number:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,tasks:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,xp:true}}}}}}}});
  if(!row)return fail(res,404,'NOT_FOUND','Enrollment not found.');
- if(row.version.accessTier!=='FREE')return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ if(!await canAccess(db,user.id,row.version.accessTier))return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  const completed=await db.taskCompletion.findMany({where:{enrollmentId:row.id},select:{taskId:true}});
  const ids=new Set(completed.map(c=>c.taskId));
  let nextUnlocked=true;
@@ -144,7 +170,7 @@ async function verificationContext(enrollmentId:string|string[],taskId:string|st
  if(typeof enrollmentId!=='string'||typeof taskId!=='string')throw new VerificationError(400,'INVALID_ID','Invalid enrollment or task ID.');
  const enrollment=await db.enrollment.findFirst({where:{id:enrollmentId,userId},include:{version:true,project:true}});
  if(!enrollment||enrollment.projectId!==enrollment.version.projectId)throw new VerificationError(404,'NOT_FOUND','Enrollment not found.');
- if(enrollment.version.accessTier!=='FREE')throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
+ if(!await canAccess(db,userId,enrollment.version.accessTier))throw new VerificationError(403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
  const task=await db.task.findFirst({where:{id:taskId,phase:{versionId:enrollment.versionId}},include:{phase:true}});
  if(!task)throw new VerificationError(404,'NOT_FOUND','Task not found in your project.');
  const preceding=await db.phase.findMany({where:{versionId:enrollment.versionId,position:{lt:task.phase.position}},select:{tasks:{select:{id:true}}}});
@@ -255,7 +281,7 @@ app.patch('/api/v1/admin/redemptions/:id',async(req,res)=>{
 });
 app.use((_req,res)=>fail(res,404,'NOT_FOUND','Endpoint not implemented.'));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
- if(err instanceof VerificationError||err instanceof RewardError||err instanceof CmsError)return fail(res,err.status,err.code,err.message);
+ if(err instanceof VerificationError||err instanceof RewardError||err instanceof CmsError||err instanceof SubscriptionError)return fail(res,err.status,err.code,err.message);
  if(err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002')return fail(res,409,'CONFLICT','Email or username is already in use.');
  if(err && typeof err==='object' && 'status' in err && err.status===400)return fail(res,400,'INVALID_JSON','Invalid request body.');
  if(err && typeof err==='object' && 'status' in err && err.status===413)return fail(res,413,'BODY_TOO_LARGE','Request is too large.');

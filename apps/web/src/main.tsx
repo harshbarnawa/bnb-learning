@@ -8,6 +8,7 @@ import type { Account } from './account';
 import { Catalog } from './catalog';
 import { LearningWorkspace } from './learning';
 import { AdminDashboard } from './admin';
+import { Subscriptions } from './subscriptions';
 
 const projects = [
  {id:'todo',name:'Todo App',icon:'✓',level:'Basic',premium:false,description:'Build a task manager from scratch with React.',skills:['React','JavaScript','CSS'],credits:1},
@@ -59,7 +60,7 @@ function App(){
  {(page==='projects'||page==='premium')&&<><div className="page-heading"><span className="eyebrow">MERN STACK</span><h1>{page==='premium'?'Premium projects':'Project library'}</h1><p>Browse published learning projects and start building.</p></div><label className="filter">Filter projects<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name or skill"/></label>{serviceReady?<Catalog account={account} premium={page==='premium'} search={search} onSignIn={()=>openAuth()}/>:<><p>Live catalog is unavailable. Explore these local demo previews.</p><div className="project-grid">{visible.map(p=><ProjectCard key={p.id} project={p} onTry={()=>openDemo(p)}/>)}</div>{!visible.length&&<p>No matching projects.</p>}</>}</>}
 
  {page==='rewards'&&<RewardsPage account={account} onSignIn={()=>openAuth()}/>}
- {page==='subscriptions'&&<><div className="page-heading"><h1>Find your learning plan</h1><p>Premium projects require a subscription. Billing is not connected yet.</p></div><div className="three-grid">{[['Free','Basic projects'],['Plus','Premium projects'],['Pro','Advanced benefits']].map(([t,d])=><article className="stat" key={t}><h2>{t}</h2><p>{d}</p><button disabled>Not available yet</button></article>)}</div></>}
+ {page==='subscriptions'&&<Subscriptions key={account?.id??'guest'} account={account} onSignIn={()=>openAuth()}/>} 
 
  </main><footer><div className="footer-grid"><div><Brand/><p>Practical learning for the next generation of developers.</p><a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">Board N Byte ↗</a></div><div><h3>Learn</h3><a href="#projects">Project library</a><a href="#rewards">XP &amp; Rewards</a></div><div><h3>Explore</h3><a href="#premium">Premium projects</a><a href="#subscriptions">Subscriptions</a></div><div><h3>Connect</h3><a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">Visit Board N Byte ↗</a></div></div><div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved.</div></footer></div>
  {showAuth&&<div className="overlay" onClick={()=>setShowAuth(false)}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={e=>e.stopPropagation()}><button className="close" autoFocus onClick={()=>setShowAuth(false)} aria-label="Close">×</button><Brand/><h2 id="auth-title">{authMode==='register'?'Create your BNB account':'Sign in to BNB Learning'}</h2>{serviceReady?<AuthForm mode={authMode} onMode={()=>setAuthMode(m=>m==='login'?'register':'login')} onSuccess={a=>{setAccount(a);setShowAuth(false);location.hash='dashboard';setPage('dashboard')}}/>:<><p>Account service is currently unavailable. You can still explore projects.</p><button className="primary" onClick={()=>setShowAuth(false)}>Continue exploring</button></>}</section></div>}</>;

@@ -21,7 +21,7 @@ function price(plan:PaidPlan){
 }
 export function plans(){
  const config=paymentConfig();
- return [{plan:'FREE',amount:0,currency:'INR',days:null,available:true},{plan:'PLUS',amount:price('PLUS'),currency:'INR',days,available:!!config&&price('PLUS')!==null},{plan:'PRO',amount:price('PRO'),currency:'INR',days,available:!!config&&price('PRO')!==null}];
+ return [{plan:'FREE',amount:0,currency:'INR',days:null,available:true},{plan:'PLUS',amount:price('PLUS'),currency:'INR',days,available:!!config&&price('PLUS')!==null,mode:config?.mode??null},{plan:'PRO',amount:price('PRO'),currency:'INR',days,available:!!config&&price('PRO')!==null,mode:config?.mode??null}];
 }
 function configRequired(){const config=paymentConfig();if(!config)throw fail(503,'PAYMENTS_DISABLED','Paid checkout is not enabled yet.');return config}
 function secureUrl(value:unknown):string{

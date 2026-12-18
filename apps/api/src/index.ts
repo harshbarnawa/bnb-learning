@@ -132,6 +132,7 @@ app.post('/api/v1/subscriptions/checkout',paymentLimit,async(req,res)=>{
 });
 app.post('/api/v1/subscriptions/payments/:id/refresh',paymentLimit,async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ if(typeof req.params.id!=='string')return fail(res,400,'INVALID_PAYMENT','Invalid payment ID.');
  return res.json({data:await refreshCheckout(db,user.id,req.params.id)});
 });
 app.get('/api/v1/projects',async(_req,res)=>{

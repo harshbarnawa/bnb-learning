@@ -6,6 +6,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import {VerificationError,parseSubmission,hasStaticChecker,getProof,potentialCredits,verifyGithubEvidence,recordCompletion} from './verification.ts';
 import {runtimeEnabled,hasRuntimeChecker,publicJobSelect,queueRuntimeJob,expireRuntimeJobs} from './runtime-queue.ts';
+import {getLearningProgress} from './progress.ts';
 
 const db = new PrismaClient();
 const app = express();
@@ -100,8 +101,7 @@ app.patch('/api/v1/profile',async(req,res)=>{
 });
 app.get('/api/v1/dashboard',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
- const [enrollments,credits,xp]=await Promise.all([db.enrollment.count({where:{userId:user.id}}),db.creditEvent.aggregate({where:{userId:user.id},_sum:{delta:true}}),db.taskCompletion.aggregate({where:{enrollment:{userId:user.id}},_sum:{xp:true},_count:true})]);
- return res.json({data:{enrollments,credits:credits._sum.delta??0,xp:xp._sum.xp??0,verifiedTasks:xp._count}});
+ return res.json({data:await getLearningProgress(db,user.id)});
 });
 // Public catalog exposes metadata only; task instructions require enrollment.
 app.get('/api/v1/modules',async(_req,res)=>{

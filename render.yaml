@@ -1,8 +1,8 @@
-# Demo/testing only. Render free PostgreSQL expires after 30 days.
-# Review the plan in the Dashboard; do not use for real student data.
+# Free-tier beta: external Neon PostgreSQL, no expiring Render Postgres.
+# Review the plan before applying. Set the secret DATABASE_URL at deploy time.
 services:
   - type: web
-    name: bnb-learning-api-demo
+    name: bnb-learning-api
     runtime: node
     plan: free
     region: singapore
@@ -12,7 +12,8 @@ services:
     # Free services do not support a separate pre-deploy phase. These commands
     # are repeatable; startup fails if a migration or the seed fails.
     startCommand: npm exec -w @bnb/db -- prisma migrate deploy && npm run seed -w @bnb/db && npm run start -w @bnb/api
-    healthCheckPath: /api/v1/ready
+    # Process-only health checks avoid keeping Neon compute awake.
+    healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -25,19 +26,10 @@ services:
       - key: WEB_ORIGIN
         value: https://bnb-learning.vercel.app
       - key: DATABASE_URL
-        fromDatabase:
-          name: bnb-learning-db-demo
-          property: connectionString
+        sync: false
       - key: PAYMENTS_ENABLED
         value: "false"
       - key: PAYMENTS_ALLOW_LIVE
         value: "false"
       - key: RUNTIME_VERIFICATION_ENABLED
         value: "false"
-databases:
-  - name: bnb-learning-db-demo
-    databaseName: bnb_learning
-    region: singapore
-    plan: free
-    postgresMajorVersion: "16"
-    ipAllowList: []

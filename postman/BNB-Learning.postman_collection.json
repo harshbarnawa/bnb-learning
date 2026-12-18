@@ -72,6 +72,30 @@
     {
       "key": "rewardCost",
       "value": "0"
+    },
+    {
+      "key": "cmsModuleId",
+      "value": ""
+    },
+    {
+      "key": "cmsProjectId",
+      "value": ""
+    },
+    {
+      "key": "cmsVersionId",
+      "value": ""
+    },
+    {
+      "key": "cmsRevision",
+      "value": ""
+    },
+    {
+      "key": "cmsModuleSlug",
+      "value": ""
+    },
+    {
+      "key": "cmsProjectSlug",
+      "value": ""
     }
   ],
   "item": [
@@ -789,6 +813,241 @@
               "raw": "{\"status\":\"FULFILLED\",\"reference\":\"{{fulfillmentReference}}\"}"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "Admin curriculum publishing (local admin only)",
+      "description": "Sign in as a locally granted ADMIN first. Run in order. New draft is private. The supported setup checker is used for this small smoke curriculum; no live external runtime required.",
+      "item": [
+        {
+          "name": "Admin overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/overview"
+          }
+        },
+        {
+          "name": "List modules",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/modules"
+          }
+        },
+        {
+          "name": "Create module (local admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/modules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Local CMS test\",\n  \"slug\": \"{{cmsModuleSlug}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('cmsModuleSlug', 'local-module-'+Date.now());",
+                  "pm.collectionVariables.set('cmsProjectSlug', 'local-project-'+Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created module', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cmsModuleId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create private project draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moduleId\": \"{{cmsModuleId}}\",\n  \"slug\": \"{{cmsProjectSlug}}\",\n  \"title\": \"Local React setup\",\n  \"difficulty\": \"BASIC\",\n  \"accessTier\": \"FREE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created draft', () => pm.response.to.have.status(201));",
+                  "const d=pm.response.json().data; pm.collectionVariables.set('cmsProjectId', d.project.id); pm.collectionVariables.set('cmsVersionId', d.version.id); pm.collectionVariables.set('cmsRevision', d.version.revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect draft and publication checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/versions/{{cmsVersionId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('cmsRevision', pm.response.json().data.version.revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save curriculum",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/versions/{{cmsVersionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"revision\": {{cmsRevision}},\n  \"difficulty\": \"BASIC\",\n  \"accessTier\": \"FREE\",\n  \"phases\": [\n    {\n      \"title\": \"React setup\",\n      \"tasks\": [\n        {\n          \"logicalKey\": \"setup\",\n          \"title\": \"Initialize React\",\n          \"instructions\": \"Push a Vite React project and the provided repository proof to GitHub.\",\n          \"xp\": 50,\n          \"eligible\": true,\n          \"checker\": \"GITHUB_REACT_SETUP\"\n        }\n      ]\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft is valid', () => pm.expect(pm.response.json().data.validation.valid).to.eql(true));",
+                  "pm.collectionVariables.set('cmsRevision', pm.response.json().data.version.revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish saved draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/versions/{{cmsVersionId}}/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":{{cmsRevision}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Published', () => pm.expect(pm.response.json().data.version.state).to.eql('PUBLISHED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List public published projects",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects"
+          }
+        },
+        {
+          "name": "Clone new private revision",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/projects/{{cmsProjectId}}/drafts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('cmsVersionId', pm.response.json().data.id);",
+                  "pm.collectionVariables.set('cmsRevision', pm.response.json().data.revision);"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

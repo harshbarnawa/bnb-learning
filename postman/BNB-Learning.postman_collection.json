@@ -530,6 +530,50 @@
           }
         }
       ]
+    },
+    {
+      "name": "Learning progress",
+      "description": "Sign in first. XP, credits, achievements, project badges and 365-day UTC activity are computed from server-verified task records. Phase unlock status appears in My roadmap.",
+      "item": [
+        {
+          "name": "Dashboard progress",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.test('Activity has 365 days',()=>pm.expect(d.activity.days).to.have.lengthOf(365));pm.test('Levels and achievements exist',()=>{pm.expect(d.level).to.be.at.least(1);pm.expect(d.achievements).to.be.an('array');pm.expect(d.projectBadges).to.be.an('array');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read phase unlock status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/enrollments/{{enrollmentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.test('Phase unlock state is a boolean',()=>pm.response.json().data.version.phases.forEach(p=>pm.expect(p.unlocked).to.be.a('boolean')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

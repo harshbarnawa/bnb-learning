@@ -94,3 +94,13 @@ Phase 6 - Runtime worker
 - Failed, stale or duplicate jobs never award more XP. Passed jobs and credit records commit together, then phase tick updates if every task passed.
 - CI tests the runner with mock sandbox commands and the queue with actual disposable PostgreSQL. Browser behavior, Todo functionality checks and hosted runtime activation are pending.
 - Postman runtime flow and local worker setup are in docs/local-development.md.
+
+Phase 7 - XP, activity and achievements
+- I calculate XP, levels, streaks and badges from verified TaskCompletion records. No frontend counters or manual reward ticks. Credits come from the credit ledger.
+- Level 1 starts at 0 XP; every 250 XP increases the level by one. Current/longest streak counts distinct UTC days; yesterday's streak stays active through today.
+- GET /api/v1/dashboard returns the activity calendar (last 365 days), level, achievement progress, project progress and badges. It reads XP and credits in one consistent DB snapshot.
+- I added the BNB mint-green activity heatmap, level progress meter, six achievement milestones and project badges to dashboard/profile. Rewards page now shows real balances.
+- Project badge requires all tasks in the enrolled curriculum version to be verified; an empty phase cannot count as complete.
+- The roadmap lists every phase but later instructions stay locked until all previous tasks pass verification. Continue opens the next unverified accessible task. The API enforces the lock too.
+- Tests cover timezone boundaries, streak breaks, XP levels, badge conditions, phase unlock and another student's privacy.
+- Pending: actual rewards redemption and admin fulfillment, subscription entitlements, expanded functional verification, hosted sandbox activation.

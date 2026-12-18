@@ -76,7 +76,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  const current=detail?.id===selected?detail:null;
  return <>
   <a href="#dashboard" className="text-link">← My projects</a>
-  {roadmapError?<section className="panel" role="alert"><p>{roadmapError}</p><button onClick={()=>setRoadmapRetry(n=>n+1)}>Retry</button></section>:!roadmap?<p role="status">Loading your project…</p>:<>
+  {roadmapError?<section className="panel" role="alert"><p>{roadmapError}</p>{roadmapError.toLowerCase().includes('subscription')&&<a className="primary" href="#subscriptions">Manage subscription →</a>}<button onClick={()=>setRoadmapRetry(n=>n+1)}>Retry</button></section>:!roadmap?<p role="status">Loading your project…</p>:<>
    <div className="page-heading learning-heading"><h1>{roadmap.project.title}</h1><p>{roadmap.version.phases.length} phases · {totalVerified}/{tasks.length} verified · Curriculum {roadmap.version.number}</p></div>
    {!tasks.length?<section className="panel"><p>This curriculum does not contain tasks yet.</p></section>:<div className="learning-layout">
     <aside className="learning-outline" aria-label="Project phases">
@@ -87,7 +87,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
      </div>)}
     </aside>
     <section className="learning-content" aria-label="Task instructions">
-     {taskError?<div role="alert"><p>{taskError}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:!current?<p role="status">Loading task…</p>:<>
+     {taskError?<div role="alert"><p>{taskError}</p>{taskError.toLowerCase().includes('subscription')&&<a className="text-link" href="#subscriptions">Manage subscription →</a>}<button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:!current?<p role="status">Loading task…</p>:<>
       <div className="learning-task-header"><small>Phase {current.phase.position} · Task {index+1} of {tasks.length}</small><h2>{current.title}</h2><div className="tags"><span>{current.verificationStatus==='VERIFIED'?'✓ Verified':'Not verified'}</span><span>+{current.xp} XP</span><span>+{current.potentialCredits} {current.potentialCredits===1?'credit':'credits'}</span></div></div>
       <div className="learning-instructions"><h3>What to build</h3><p>{current.instructions}</p></div>
       <VerificationPanel key={current.id} task={current} base={base} onVerified={refreshVerified}/>

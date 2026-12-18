@@ -74,3 +74,23 @@ Admin-only endpoints:
 For local testing only, create a small test reward, publish it with a positive credit cost and stock, sign in as a learner with verified credits, and use the Credit redemption Postman folder. POST /api/v1/redemptions requires the displayed credit cost, a unique request UUID, and delivery details. Retrying the same UUID returns the same request. The product price, stock and user credit balance are checked atomically in PostgreSQL. A student can cancel only while REQUESTED. GET /api/v1/redemptions and /api/v1/credits/history return up to 100 recent records for the current account.
 
 Do not publish actual merchandise until shipping regions, inventory, sizing, redemption policy and fulfillment are confirmed. Delivery fields are private, not returned by public catalog or learner history, and cleared after cancellation or fulfillment. Production privacy/retention and delivery policy must be reviewed before launch. No real reward is mailed or delivered automatically. Use only synthetic test delivery data locally.
+
+## Admin curriculum console
+Sign in as an administrator using the explicitly granted local role described above. The sidebar exposes Admin dashboard only for ADMIN. The backend checks the current database role for every admin request. Registering a new account does not grant admin access.
+
+In Curriculum, create a module, then a project draft with difficulty and access plan. Add and order phases/tasks; select a verification template, set XP, and save. The editor shows validation errors and warnings for the saved revision. Publishing requires a valid current revision and confirmation. Drafts are not listed in the public project catalog. New enrollments use the latest published version; old enrollments keep their immutable version and task IDs. The catalog refreshes when opened, focused, and approximately every 20 seconds.
+
+Supported templates: GITHUB_REACT_SETUP (requires the committed React/Vite starter and repository proof) and VITE_RUNTIME (requires the setup task and enabled isolated runtime worker). NONE can be saved in a draft, but not published. One setup checker must be first, and at most one runtime task is allowed. Existing seeded curricula are preserved, including legacy tasks without checkers. Larger projects need additional functional checkers before a new draft is publishable; this prevents awarding completion for unverified requirements. Premium plans remain locked until subscription entitlement work is complete.
+
+Limits: 25 phases, 25 tasks per phase, 100 tasks overall, 500 XP per task, 256 KiB JSON request limit. A stale draft revision returns 409; close and reopen the editor to reload before saving again.
+
+Admin Postman folder (use a disposable local DB and a local admin session):
+- GET /api/v1/admin/overview
+- GET/POST /api/v1/admin/modules
+- GET/POST /api/v1/admin/projects
+- POST /api/v1/admin/projects/:id/drafts — clone latest published curriculum.
+- GET /api/v1/admin/versions/:id — complete curriculum and server-side publication checks.
+- PUT /api/v1/admin/versions/:id — revision, difficulty, accessTier and ordered phases with task arrays.
+- POST /api/v1/admin/versions/:id/publish — current revision; moves public pointer atomically.
+
+The Rewards and Fulfillment admin tabs use the previously documented reward APIs. Set actual merchandise credit costs and inventory only after deciding fulfillment policy. No automatic shipping or payment is enabled.

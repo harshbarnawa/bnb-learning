@@ -67,9 +67,9 @@ export function summarizeLearning(enrollments:EnrollmentProgressInput[],credits:
 
 // All progress is derived from private, server-written completion records; no client-supplied counters.
 export async function getLearningProgress(db:PrismaClient,userId:string,now=new Date()){
- const [enrollments,balance]=await Promise.all([
+ const [enrollments,balance]=await db.$transaction([
   db.enrollment.findMany({where:{userId},orderBy:{createdAt:'desc'},select:{id:true,project:{select:{slug:true,title:true}},version:{select:{number:true,phases:{select:{tasks:{select:{id:true}}}}}},completions:{select:{taskId:true,xp:true,verifiedAt:true}}}}),
   db.creditEvent.aggregate({where:{userId},_sum:{delta:true}})
- ]);
+ ],{isolationLevel:'RepeatableRead'});
  return summarizeLearning(enrollments,balance._sum.delta??0,now);
 }

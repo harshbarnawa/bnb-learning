@@ -44,6 +44,34 @@
     {
       "key": "runtimeTaskId",
       "value": ""
+    },
+    {
+      "key": "rewardId",
+      "value": ""
+    },
+    {
+      "key": "redemptionId",
+      "value": ""
+    },
+    {
+      "key": "rewardRequestId",
+      "value": ""
+    },
+    {
+      "key": "fulfillmentReference",
+      "value": ""
+    },
+    {
+      "key": "adminRewardId",
+      "value": ""
+    },
+    {
+      "key": "adminRewardRevision",
+      "value": ""
+    },
+    {
+      "key": "rewardCost",
+      "value": "0"
     }
   ],
   "item": [
@@ -572,6 +600,195 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Credit redemption",
+      "description": "Use a disposable local DB and a published test reward. First sign in, load catalog, redeem with test shipping details, then inspect history. Retrying uses the same request ID. Clear rewardRequestId only to make a new redemption. Drafts and subscription rewards are not redeemable.",
+      "item": [
+        {
+          "name": "Published rewards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/rewards"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const reward=pm.response.json().data.find(r=>r.stock>0);if(reward){pm.collectionVariables.set('rewardId',reward.id);pm.collectionVariables.set('rewardCost',reward.creditCost);}}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Redeem reward (local test delivery only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/redemptions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rewardId\":\"{{rewardId}}\",\"expectedCreditCost\":{{rewardCost}},\"idempotencyKey\":\"{{rewardRequestId}}\",\"shipping\":{\"recipient\":\"Local test learner\",\"address\":\"123 Test Street, Test City, 123456, India\",\"phone\":\"+911234567890\"}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('rewardRequestId'))pm.collectionVariables.set('rewardRequestId',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if([200,201].includes(pm.response.code))pm.collectionVariables.set('redemptionId',pm.response.json().data.redemption.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My redemptions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/redemptions"
+          }
+        },
+        {
+          "name": "My credit ledger",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/credits/history"
+          }
+        },
+        {
+          "name": "Cancel pending request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/redemptions/{{redemptionId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin reward fulfillment",
+      "description": "Requires an explicitly granted admin role. Use only a disposable local database. Production inventory, prices and fulfillment must be confirmed before publishing.",
+      "item": [
+        {
+          "name": "Admin reward catalog",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/rewards"
+          }
+        },
+        {
+          "name": "Create unpublished local draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/rewards",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"slug\":\"local-test-reward-{{$guid}}\",\"kind\":\"MERCHANDISE\",\"title\":\"Local test reward\",\"description\":\"Disposable test reward, not for production\",\"creditCost\":0,\"stock\":0,\"active\":false}"
+            }
+          }
+        },
+        {
+          "name": "Admin redemption list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/redemptions"
+          }
+        },
+        {
+          "name": "Admin request detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/redemptions/{{redemptionId}}"
+          }
+        },
+        {
+          "name": "Begin processing",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/redemptions/{{redemptionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"PROCESSING\"}"
+            }
+          }
+        },
+        {
+          "name": "Confirm fulfilled (reference required)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-bnb-request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/redemptions/{{redemptionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"FULFILLED\",\"reference\":\"{{fulfillmentReference}}\"}"
+            }
+          }
         }
       ]
     }

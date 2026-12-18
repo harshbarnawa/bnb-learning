@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import type {FormEvent} from 'react';
 import {api} from './api';
 
-type Reward={id:string;slug:string;title:string;description:string;kind:'MERCHANDISE'|'SUBSCRIPTION';creditCost:number;stock:number};
+type Reward={id:string;slug:string;title:string;description:string;kind:'MERCHANDISE'|'SUBSCRIPTION';creditCost:number;stock:number;subscriptionPlan:string|null;subscriptionDays:number|null};
 type Status='REQUESTED'|'PROCESSING'|'FULFILLED'|'CANCELLED';
 type Redemption={id:string;rewardTitle:string;creditCost:number;status:Status;reference:string|null;createdAt:string;events:{id:string;status:Status;createdAt:string}[]};
 type CreditEvent={id:string;delta:number;kind:'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
@@ -33,8 +33,8 @@ export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:
   e.preventDefault();if(!selected||!account||busy)return;
   setBusy(true);setFormError('');setMessage('');
   try{
-   const result=await api<{redemption:Redemption;replayed:boolean}>('/redemptions','POST',{rewardId:selected.id,expectedCreditCost:selected.creditCost,idempotencyKey:requestKey,shipping:{recipient,address,phone}});
-   setMessage(result.redemption.status==='REQUESTED'?'Redemption requested. Your credits have been reserved and the request is awaiting review.':'This redemption request already exists. Check your history.');
+   const result=await api<{redemption:Redemption;replayed:boolean}>('/redemptions','POST',{rewardId:selected.id,expectedCreditCost:selected.creditCost,idempotencyKey:requestKey,...(selected.kind==='MERCHANDISE'?{shipping:{recipient,address,phone}}:{})});
+   setMessage(selected.kind==='SUBSCRIPTION'&&result.redemption.status==='FULFILLED'?'Subscription access activated. View your plan in Subscriptions.':result.redemption.status==='REQUESTED'?'Redemption requested. Your credits have been reserved and the request is awaiting review.':'This redemption request already exists. Check your history.');
    setSelected(null);setAddress('');setPhone('');setRecipient('');reload();
   }catch(e){setFormError(e instanceof Error?e.message:'Could not submit redemption. Retry using the same request.')}
   finally{setBusy(false)}
@@ -52,15 +52,15 @@ export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:
    {error?<div role="alert"><p>{error}</p><button onClick={()=>setRevision(n=>n+1)}>Retry</button></div>:loading?<p role="status">Loading rewards…</p>:!catalog.length?<div className="reward-empty"><h3>No rewards available yet</h3><p>Keep learning and saving credits. Merchandise and subscription rewards will appear once they are approved and published.</p></div>:<div className="reward-grid">{catalog.map(reward=>{
     const insufficient=credits!==null&&credits<reward.creditCost;
     return <article className="reward-card" key={reward.id}>
-     <span className="reward-type">Merchandise</span><h3>{reward.title}</h3><p>{reward.description}</p><div className="reward-price">{reward.creditCost.toLocaleString()} <small>credits</small></div><small>{reward.stock===0?'Out of stock':reward.stock+' available'}</small>
+     <span className="reward-type">{reward.kind==='SUBSCRIPTION'?'Subscription · '+reward.subscriptionDays+' days':'Merchandise'}</span><h3>{reward.title}</h3><p>{reward.description}</p><div className="reward-price">{reward.creditCost.toLocaleString()} <small>credits</small></div><small>{reward.stock===0?'Out of stock':reward.stock+' available'}</small>
      <button className="primary" disabled={busy||reward.stock===0||!!account&&(insufficient||credits===null)} onClick={()=>start(reward)}>{reward.stock===0?'Out of stock':!account?'Sign in to redeem':insufficient?'Not enough credits':'Redeem reward'}</button>
     </article>
    })}</div>}
-   {selected&&account&&<form className="reward-confirm account-form" onSubmit={redeem}><h3>Confirm redemption: {selected.title}</h3><p><strong>{selected.creditCost} credits</strong> will be deducted when you submit. You can cancel before processing starts.</p>
+   {selected&&account&&<form className="reward-confirm account-form" onSubmit={redeem}><h3>Confirm redemption: {selected.title}</h3><p><strong>{selected.creditCost} credits</strong> will be deducted when you submit. {selected.kind==='SUBSCRIPTION'?'Your subscription access will activate immediately; this redemption cannot be cancelled.':'You can cancel before processing starts.'}</p>{selected.kind==='MERCHANDISE'&&<>
     <label>Recipient name<input value={recipient} onChange={e=>setRecipient(e.target.value)} required minLength={2} maxLength={100} autoComplete="name" disabled={busy}/></label>
     <label>Delivery phone<input value={phone} onChange={e=>setPhone(e.target.value)} required minLength={7} maxLength={24} autoComplete="tel" type="tel" disabled={busy}/></label>
     <label>Full delivery address<textarea value={address} onChange={e=>setAddress(e.target.value)} required minLength={12} maxLength={500} autoComplete="street-address" rows={4} placeholder="Street, city, state, postal code and country" disabled={busy}/></label>
-    <small>Delivery details are visible only to authorized fulfillment staff and are cleared after fulfillment or cancellation.</small>
+    <small>Delivery details are visible only to authorized fulfillment staff and are cleared after fulfillment or cancellation.</small></>}
     {formError&&<p role="alert">{formError}</p>}<div className="reward-actions"><button type="button" disabled={busy} onClick={()=>{setSelected(null);setAddress('');setFormError('')}}>Back</button><button className="primary" disabled={busy}>{busy?'Submitting…':'Confirm redemption'}</button></div>
    </form>}
   </section>

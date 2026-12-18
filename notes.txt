@@ -149,3 +149,8 @@ Phase 10 - Release readiness
 - Hosting requires Neon account/project access, confirmed Render workspace, reviewed blueprint, actual backend URL, Vercel proxy and hosted verification. Do not claim public launch until these are verified. More functional checkers, email recovery/verification, live payment/runtime tests and durable hosting remain pending.
 
 - I fixed the login/register dashboard transition to avoid an old session guard redirecting the newly signed-in user home; the browser test checks the registration HTTP response before checking the dashboard.
+
+- I created the dedicated Neon Free PostgreSQL 16 project in Singapore, production branch, without an expiry date. The connection string is only in Render's private environment settings.
+- I deployed the new Render Free backend and kept all older services untouched. Six migrations ran successfully and 18 database tables exist. Seeded the initial module and projects.
+- I added the Vercel same-origin API rewrite. The deployed /api/v1/ready endpoint returned ready. The live project catalog loaded actual database projects, showed premium locks and required sign-in for free enrollment.
+- No hosted student/admin account has been created yet. Next: register owner's account, confirm username before admin grant, test signed-in experience and add more functional checkers. Live payment and runtime verification remain disabled.

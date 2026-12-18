@@ -115,3 +115,14 @@ Phase 7 - Credit redemption
 - I added an explicit operator-only admin grant command. No admin user has been granted in production.
 - Postman and local docs cover the workflow. Tests use synthetic rewards and disposable PostgreSQL to check concurrent overspending, last-item reservations, refunds and privacy.
 - Next: full admin panel UI and project authoring/publishing workflow. Actual merchandise policies, prices, inventory and subscription fulfillment remain pending.
+
+Phase 8 - Admin dashboard and curriculum publishing
+- I added the role-gated Admin dashboard: overview, curriculum editor, rewards and fulfillment. Students cannot open admin APIs or see the admin sidebar link.
+- I can create a module, create a project draft, add/reorder phases and tasks, choose the checker, difficulty, access plan and XP, then save and publish.
+- Drafts never appear in the project catalog. Saving checks the revision to prevent overwriting another admin's changes.
+- Publishing validates every task, then updates the live curriculum pointer in one database transaction. Existing learners stay on their old version with their original task IDs and progress.
+- The catalog refreshes on focus and every 20 seconds. This is polling, not a WebSocket.
+- Checkers are now stored on the task, not tied to the Todo slug. The available templates are React/Vite setup and isolated runtime; runtime is disabled until tested and configured.
+- New drafts cannot go live if a task has no checker or runtime is unavailable. More functional test templates are still needed for larger projects.
+- Rewards can be created/edited and redemption requests processed from admin. Subscription reward activation remains blocked.
+- I added Postman requests and a PostgreSQL integration test for versioned publication and old student progress. No production admin account or live reward was activated.

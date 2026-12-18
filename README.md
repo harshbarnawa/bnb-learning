@@ -6,7 +6,7 @@ A project-based developer learning platform by Board N Byte. Students work throu
 
 ## Product scope
 - Free MERN fundamentals and premium advanced projects (e-commerce, streaming, real-time chat).
-- Versioned modules → projects → phases → tasks; contextual explanations, hints and solutions.
+- Versioned modules → projects → phases → tasks; guided task instructions.
 - GitHub-linked verification with static checks and isolated runtime tests; no self-awarded completion.
 - XP, levels, achievements, project badges, activity heatmap and streaks.
 - Credits per eligible verified task: basic 1, intermediate 2, advanced or premium 5. Redeem for merchandise or subscription rewards.
@@ -26,7 +26,12 @@ A project-based developer learning platform by Board N Byte. Students work throu
 10. Testing and deployment
 
 ## Stack
-React, TypeScript, Vite, Tailwind CSS (planned), Express, PostgreSQL/Prisma, Redis/BullMQ, GitHub integration, isolated verification workers.
+React, TypeScript, Vite, shared CSS tokens, Express, PostgreSQL/Prisma, GitHub verification, PostgreSQL-backed job queue, and optional isolated Vercel Sandbox worker.
 
 ## Status
-Development in progress. No production services, authentication, payments or verification are claimed until implemented and tested. Never commit credentials, private test fixtures or student data. Public source visibility does not imply an open-source license.
+MVP implementation includes account authentication, versioned curriculum, admin editing, premium entitlements, reward redemption, and supported GitHub verification. The React Starter Workshop has a complete static setup checker; advanced projects require additional functional checkers. Hosted payments and runtime verification are disabled by default. See the deployment checklist before public release. Never commit credentials, private test fixtures or student data. Public source visibility does not imply an open-source license.
+
+## Run and understand the project
+- [Local setup, Prisma Studio and Postman](docs/local-development.md)
+- [Deployment and release checklist](docs/deployment.md)
+- [Development notes](notes.txt)

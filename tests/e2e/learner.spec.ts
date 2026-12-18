@@ -15,7 +15,9 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await dialog.getByLabel('Username').fill(username);
  await dialog.getByLabel('Email').fill(username+'@example.com');
  await dialog.getByLabel('Password',{exact:true}).fill(password);
+ const registerResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/auth/register')&&r.request().method()==='POST');
  await dialog.getByRole('button',{name:'Create account',exact:true}).click();
+ expect((await registerResponse).status(),'registration must return HTTP 201').toBe(201);
  await expect(page.getByRole('heading',{name:'Welcome, Browser Learner.'})).toBeVisible();
  await expect(sidebar.getByRole('link',{name:'Admin dashboard'})).toHaveCount(0);
  await sidebar.getByRole('link',{name:'Settings'}).click();

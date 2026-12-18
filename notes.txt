@@ -126,3 +126,13 @@ Phase 8 - Admin dashboard and curriculum publishing
 - New drafts cannot go live if a task has no checker or runtime is unavailable. More functional test templates are still needed for larger projects.
 - Rewards can be created/edited and redemption requests processed from admin. Subscription reward activation remains blocked.
 - I added Postman requests and a PostgreSQL integration test for versioned publication and old student progress. No production admin account or live reward was activated.
+
+Phase 9 - Subscriptions and premium access
+- I added Free, Plus and Pro access rules with actual subscription expiry in PostgreSQL. Plus opens Plus projects, Pro opens both paid tiers. Server checks every protected task and enrollment.
+- Same-tier purchase/redemption extends expiry. Membership expiration locks premium work but never removes verified progress.
+- I added hosted Razorpay payment links, server-priced checkout intents, payment history and signed webhook/status reconciliation. A payment activates access only after the gateway confirms the matching amount and paid status. Duplicate confirmations cannot grant twice.
+- I kept prices blank and checkout disabled by default. The passes are 30-day one-time payments, not auto-renewing subscriptions. Real gateway credentials and approved prices are needed later.
+- I connected credit redemption to subscription grants. Admin chooses plan, days, credit cost and stock. No shipping form for digital rewards; credits and access commit in one transaction. The seed reward remains inactive.
+- I added the subscription page, plan/expiry view, premium project lock/unlock and admin digital reward fields. Existing BNB light colors remain unchanged.
+- Tests cover expired access, paid/reward grant deduplication, tier rules, payment mismatch and webhook signature verification. CI does not charge money.
+- Live payment smoke test, refund/dispute handling, policies and more advanced project checkers are pending before public paid launch.

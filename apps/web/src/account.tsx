@@ -2,13 +2,10 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {ActivityHeatmap,AchievementGrid,LevelCard,ProjectBadges,ProjectProgressList} from './progress';
 import type {Progress} from './progress';
-export type Account={id:string;email:string;username:string;name:string;phone:string|null;avatarUrl:string|null};
-export async function api<T>(path:string,method='GET',body?:unknown):Promise<T>{
- const res=await fetch('/api/v1'+path,{method,credentials:'same-origin',headers:{'x-bnb-request':'1',...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
- if(res.status===204)return undefined as T;
- if(!(res.headers.get('content-type')??'').includes('application/json'))throw new Error('Account service is not available yet.');
- const result=await res.json();if(!res.ok)throw new Error(result.error?.message??'Request failed.');return result.data as T;
-}
+export type Account={id:string;email:string;username:string;name:string;phone:string|null;avatarUrl:string|null;role:'STUDENT'|'ADMIN'};
+import { api } from './api';
+export { api } from './api';
+import { RewardStore } from './rewards';
 export function Avatar({account}:{account:Account}){return account.avatarUrl?<img className="account-avatar" src={account.avatarUrl} alt="Profile photo"/>:<span className="account-avatar initials">{(account.name||account.username).slice(0,2).toUpperCase()}</span>}
 export function AuthForm({mode,onMode,onSuccess}:{mode:'login'|'register';onMode:()=>void;onSuccess:(account:Account)=>void}){
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[username,setUsername]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -49,5 +46,5 @@ export function RewardsPage({account,onSignIn}:{account:Account|null;onSignIn:()
  return <><div className="page-heading"><h1>XP &amp; Rewards</h1><p>Earn XP and redeemable credits from verified tasks.</p></div>
  {account?(error?<ProgressError error={error} retry={retry}/>:p?<><div className="three-grid"><article className="stat"><small>Available credits</small><h2>{p.credits.toLocaleString()}</h2><p>From your credit ledger</p></article><article className="stat"><small>Verified XP</small><h2>{p.xp.toLocaleString()}</h2><p>From completed tasks</p></article><article className="stat"><small>Achievements</small><h2>{p.achievements.filter(a=>a.unlocked).length}</h2><p>Unlocked milestones</p></article></div><LevelCard progress={p}/></>:<p role="status">Loading your rewards…</p>):<section className="panel"><h2>Your learning rewards</h2><p>Sign in to see your XP, credits and achievements.</p><button className="primary" onClick={onSignIn}>Sign in</button></section>}
  <section className="panel"><h2>How credits work</h2><div className="three-grid credit-rules">{[['Basic','1'],['Intermediate','2'],['Advanced / Premium','5']].map(([t,n])=><article className="stat" key={t}><small>{t}</small><h2>{n}</h2><p>Credits per eligible verified task</p></article>)}</div></section>
- {p&&<AchievementGrid progress={p}/>}<section className="panel"><h2>Rewards store</h2><p>Redemption is not open yet. Merchandise and subscription rewards will become available after the store and fulfillment system are connected.</p></section></>;
+ <RewardStore key={account?.id??'guest'} account={account} credits={p?.credits??null} onSignIn={onSignIn} onBalanceChange={retry}/>{p&&<AchievementGrid progress={p}/>}</>;
 }

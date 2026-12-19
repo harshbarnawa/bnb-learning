@@ -10,6 +10,7 @@ enum UserRole {
   ADMIN
 }
 enum TaskChecker {
+  LAB_CHECK
   NONE
   GITHUB_REACT_SETUP
   VITE_RUNTIME
@@ -46,6 +47,8 @@ model EmailAction {
  @@unique([userId,kind])
 }
 model User {
+  ideas Idea[] @relation("author")
+  reviews Idea[] @relation("reviewer")
  emailVerifiedAt DateTime?
  identities Identity[]
  emailActions EmailAction[]
@@ -306,4 +309,21 @@ model PaymentCheckout {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([userId,createdAt])
+}
+
+model Idea {
+ id String @id @default(uuid())
+ userId String
+ user User @relation("author",fields:[userId],references:[id])
+ kind String
+ title String
+ detail String
+ fingerprint String
+ status String @default("PENDING")
+ reviewedBy String?
+ reviewer User? @relation("reviewer",fields:[reviewedBy],references:[id])
+ createdAt DateTime @default(now())
+ reviewedAt DateTime?
+ @@unique([userId,fingerprint])
+ @@index([status,createdAt])
 }

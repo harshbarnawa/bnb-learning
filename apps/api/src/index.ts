@@ -1,3 +1,4 @@
+import {ideas,submitIdea,reviewIdea} from './ideas.ts';
 import {identity,sendAction} from './identity.ts';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
@@ -154,7 +155,7 @@ app.get('/api/v1/projects',async(_req,res)=>{
   const fullyVerifiable=phases.length>0&&latestVersion.phases.every(p=>p.tasks.length>0&&p.tasks.every(t=>hasStaticChecker(t.checker)||(hasRuntimeChecker(t.checker)&&runtimeEnabled())));
   return {...project,latestVersion:{...latestVersion,phases,fullyVerifiable}};
  });
- return res.json({data});
+ return res.json({data:data.sort((a,b)=>Number(b.slug==='portfolio')-Number(a.slug==='portfolio'))});
 });
 app.post('/api/v1/projects/:slug/enroll',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -210,7 +211,7 @@ app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
   runtime?db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}},select:{id:true}}):null,
   runtime?db.runtimeJob.findFirst({where:{enrollmentId:enrollment.id,taskId:task.id},orderBy:{createdAt:'desc'},select:publicJobSelect}):null
  ]);
- return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify the GitHub setup task first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:task.checker==='LAB_CHECK'?'LAB_CHECK':available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify the GitHub setup task first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
 });
 app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -218,7 +219,7 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
  if(!available)return fail(res,409,'CHECK_UNAVAILABLE','This task does not have a verification checker yet.');
  return res.json({data:await getProof(db,enrollment.id)});
 });
-const verifyLimit=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many verification attempts. Try again later.')}});
+const verifyLimit=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-7',legacyHeaders:false,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many verification attempts. Try again later.')}});
 app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  const {enrollment,task,available,runtime}=await verificationContext(req.params.id,req.params.taskId,user.id);
@@ -236,7 +237,7 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,re
  const submission=parseSubmission(req.body);
  const proof=await db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id}});
  if(!proof)return fail(res,409,'PROOF_REQUIRED','Generate your repository proof first.');
- const evidence=await verifyGithubEvidence(submission,proof.token);
+ const evidence=await verifyGithubEvidence(submission,proof.token,fetch,task.checker==='LAB_CHECK'?{slug:enrollment.project.slug,key:task.logicalKey}:undefined);
  if(runtime){const job=await queueRuntimeJob(db,user.id,enrollment.id,task.id,evidence);return res.status(202).json({data:{status:job.state,job}});}
  try{
   const result=await recordCompletion(db,user.id,enrollment.id,task.id,proof.token,evidence);
@@ -299,6 +300,17 @@ app.get('/api/v1/admin/versions/:id',async(req,res)=>res.json({data:await readVe
 app.put('/api/v1/admin/versions/:id',async(req,res)=>res.json({data:await saveDraft(db,req.params.id,req.body)}));
 app.post('/api/v1/admin/versions/:id/publish',async(req,res)=>res.json({data:await publishDraft(db,req.params.id,String(res.locals.adminId),req.body)}));
 app.get('/api/v1/admin/rewards',async(_req,res)=>res.json({data:await adminRewards(db)}));
+app.get('/api/v1/ideas',async(req,res)=>{
+ const u=await current(req);if(!u)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await ideas(db,u.id)});
+});
+app.post('/api/v1/ideas',async(req,res)=>{
+ const u=await current(req);if(!u)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ if(!u.emailVerifiedAt)return fail(res,403,'VERIFY_EMAIL','Verify your email before submitting ideas.');
+ return res.status(201).json({data:await submitIdea(db,u.id,req.body)});
+});
+app.get('/api/v1/admin/ideas',async(_req,res)=>res.json({data:await ideas(db)}));
+app.post('/api/v1/admin/ideas/:id',async(req,res)=>res.json({data:await reviewIdea(db,req.params.id,res.locals.adminId,req.body?.status)}));
 app.post('/api/v1/admin/rewards',async(req,res)=>{
  try{return res.status(201).json({data:await createReward(db,req.body)})}
  catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'REWARD_SLUG_EXISTS','This reward slug already exists.');throw e}

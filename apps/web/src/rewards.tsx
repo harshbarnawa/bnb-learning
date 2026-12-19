@@ -5,10 +5,10 @@ import {api} from './api';
 type Reward={id:string;slug:string;title:string;description:string;kind:'MERCHANDISE'|'SUBSCRIPTION';creditCost:number;stock:number;subscriptionPlan:string|null;subscriptionDays:number|null};
 type Status='REQUESTED'|'PROCESSING'|'FULFILLED'|'CANCELLED';
 type Redemption={id:string;rewardTitle:string;creditCost:number;status:Status;reference:string|null;createdAt:string;events:{id:string;status:Status;createdAt:string}[]};
-type CreditEvent={id:string;delta:number;kind:'PROJECT'|'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
+type CreditEvent={id:string;delta:number;kind:'IDEA'|'PROJECT'|'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
 type Learner={id:string;name:string;phone:string|null};
 const statusLabel:Record<Status,string>={REQUESTED:'Requested',PROCESSING:'Processing',FULFILLED:'Fulfilled',CANCELLED:'Cancelled'};
-const eventLabel:Record<CreditEvent['kind'],string>={PROJECT:'Project completed',VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
+const eventLabel:Record<CreditEvent['kind'],string>={IDEA:'Idea selected',PROJECT:'Project completed',VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
 const date=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 
 export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:Learner|null;credits:number|null;onSignIn:()=>void;onBalanceChange:()=>void}){

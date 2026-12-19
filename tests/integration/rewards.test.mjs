@@ -24,7 +24,7 @@ test('reward stock, credit debits, idempotency, private history, cancellation an
   assert.equal((await call('/redemptions')).response.status,401);
   assert.equal((await call('/credits/history')).response.status,401);
   assert.equal((await call('/admin/rewards')).response.status,401);
-  const initial=await call('/rewards');assert.equal(initial.response.status,200);assert.equal(initial.data.data.some(r=>r.slug==='bnb-tshirt'||r.slug==='plus-30-days'),false);
+  const initial=await call('/rewards');assert.equal(initial.response.status,200);assert.equal(initial.data.data.some(r=>r.slug==='bnb-tshirt'),false);const launch=initial.data.data.find(r=>r.slug==='plus-30-days');assert.deepEqual([launch.creditCost,launch.subscriptionDays,launch.stock],[500,30,5]);
   const a=await register('rwa_'),b=await register('rwb_'),admin=await register('rwx_');
   assert.equal((await call('/admin/rewards','GET',undefined,a.cookie)).response.status,403);
   await db.user.update({where:{id:admin.id},data:{role:'ADMIN'}});

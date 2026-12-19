@@ -1,3 +1,4 @@
+import {Ideas} from './ideas';
 import {useEffect,useState} from 'react';
 import type {FormEvent} from 'react';
 import {api} from './api';
@@ -13,7 +14,7 @@ type Overview={students:number;modules:number;projects:number;drafts:number;publ
 const message=(e:unknown)=>e instanceof Error?e.message:'Request failed.';
 const slugify=(title:string)=>title.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 const difficulties=['BASIC','INTERMEDIATE','ADVANCED'],plans=['FREE','PLUS','PRO'];
-const checkerOptions=[['NONE','Not configured'],['GITHUB_REACT_SETUP','GitHub React / Vite setup'],['VITE_RUNTIME','Isolated Vite build and HTTP check']];
+const checkerOptions=[['LAB_CHECK','Built-in lab checkpoint'],['NONE','Not configured'],['GITHUB_REACT_SETUP','GitHub React / Vite setup'],['VITE_RUNTIME','Isolated Vite build and HTTP check']];
 function selectOptions(values:string[]){return values.map(v=><option key={v}>{v}</option>)}
 function ErrorLine({error}:{error:string}){return error?<p className="admin-error" role="alert">{error}</p>:null}
 function swap<T>(items:T[],i:number,j:number){const copy=[...items];[copy[i],copy[j]]=[copy[j],copy[i]];return copy}
@@ -100,5 +101,5 @@ export function AdminDashboard(){
  const [tab,setTab]=useState('Overview'),[overview,setOverview]=useState<Overview|null>(null),[error,setError]=useState('');
  function refresh(){setError('');api<Overview>('/admin/overview').then(setOverview).catch(e=>setError(message(e)))}
  useEffect(()=>{if(tab==='Overview')refresh()},[tab]);
- return <div className="admin-page"><div className="page-heading"><h1>Admin dashboard</h1><p>Manage learning content, publication and rewards.</p></div><div className="admin-tabs" aria-label="Admin sections">{['Overview','Curriculum','Students','Rewards','Fulfillment'].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{t}</button>)}</div>{tab==='Overview'&&<><ErrorLine error={error}/>{overview?<div className="admin-metrics">{([['Students',overview.students],['Modules',overview.modules],['Projects',overview.projects],['Published projects',overview.published],['Draft curricula',overview.drafts],['Enrollments',overview.enrollments],['Pending redemptions',overview.pendingRedemptions]] as const).map(([label,value])=><article className="stat" key={label}><p>{label}</p><h2>{value}</h2></article>)}</div>:!error?<p>Loading overview…</p>:<button onClick={refresh}>Retry</button>}</>}{tab==='Students'&&<Students/>}{tab==='Curriculum'&&<Curriculum/>}{tab==='Rewards'&&<RewardAdmin/>}{tab==='Fulfillment'&&<Fulfillment/>}</div>
+ return <div className="admin-page"><div className="page-heading"><h1>Admin dashboard</h1><p>Manage learning content, publication and rewards.</p></div><div className="admin-tabs" aria-label="Admin sections">{['Overview','Curriculum','Students','Rewards','Ideas','Fulfillment'].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{t}</button>)}</div>{tab==='Overview'&&<><ErrorLine error={error}/>{overview?<div className="admin-metrics">{([['Students',overview.students],['Modules',overview.modules],['Projects',overview.projects],['Published projects',overview.published],['Draft curricula',overview.drafts],['Enrollments',overview.enrollments],['Pending redemptions',overview.pendingRedemptions]] as const).map(([label,value])=><article className="stat" key={label}><p>{label}</p><h2>{value}</h2></article>)}</div>:!error?<p>Loading overview…</p>:<button onClick={refresh}>Retry</button>}</>}{tab==='Ideas'&&<Ideas admin/>}{tab==='Students'&&<Students/>}{tab==='Curriculum'&&<Curriculum/>}{tab==='Rewards'&&<RewardAdmin/>}{tab==='Fulfillment'&&<Fulfillment/>}</div>
 }

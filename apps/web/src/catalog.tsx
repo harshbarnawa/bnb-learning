@@ -1,3 +1,4 @@
+import {Thumbnail} from './thumbnail';
 import { useEffect, useState } from 'react';
 import { api } from './account';
 import type { Account } from './account';
@@ -144,6 +145,7 @@ export function Catalog({
       <div className="project-grid">
         {visible.map((p) => (
           <article key={p.slug} className="project-card">
+            <Thumbnail slug={p.slug}/>
             <div className="tags">
               <span>{p.latestVersion.difficulty}</span>
               <span>

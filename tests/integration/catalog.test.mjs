@@ -11,7 +11,7 @@ async function call(path,method='GET',body,cookie=''){
 test('published catalog, premium restriction and version-pinned enrollment',async()=>{
  const list=await call('/projects');
  assert.equal(list.data.data.find(p=>p.slug==='react-starter').latestVersion.fullyVerifiable,true);
- assert.equal(list.data.data.find(p=>p.slug==='todo').latestVersion.fullyVerifiable,false);
+ assert.equal(list.data.data.find(p=>p.slug==='todo').latestVersion.fullyVerifiable,true);
  assert.equal(JSON.stringify(list.data).includes('checker'),false);
  assert.equal(list.r.status,200);assert.ok(list.data.data.some(p=>p.slug==='todo'));assert.equal(JSON.stringify(list.data).includes('instructions'),false);
  assert.equal((await call('/projects/todo/enroll','POST')).r.status,401);
@@ -20,6 +20,11 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
  const a=await register('cat_'),b=await register('catb_');assert.equal(a.r.status,201);assert.equal(b.r.status,201);
  const ca=a.r.headers.get('set-cookie').split(';')[0],cb=b.r.headers.get('set-cookie').split(';')[0];
  assert.equal((await call('/projects/store/enroll','POST',undefined,ca)).r.status,403);
+ // A learner already working on v1 must keep the original runtime workflow.
+ const fixture=new PrismaClient();
+ const legacy=await fixture.projectVersion.findFirstOrThrow({where:{project:{slug:'todo'},number:1}});
+ await fixture.enrollment.createMany({data:[a,b].map(x=>({userId:x.data.data.id,projectId:legacy.projectId,versionId:legacy.id}))});
+ await fixture.$disconnect();
  const e=await call('/projects/todo/enroll','POST',undefined,ca);assert.equal(e.r.status,200);
  const again=await call('/projects/todo/enroll','POST',undefined,ca);assert.equal(again.data.data.id,e.data.data.id);
  assert.equal((await call('/enrollments', 'GET',undefined,ca)).data.data.length,1);
@@ -51,7 +56,7 @@ test('published catalog, premium restriction and version-pinned enrollment',asyn
  assert.equal((await call(taskPath+'/verify','POST',{status:'VERIFIED',xp:10000},ca)).r.status,400);
  assert.equal((await call(taskPath+'/proof','POST',undefined,cb)).r.status,404);
  assert.equal((await call(taskPath+'/proof','POST')).r.status,401);
- assert.equal((await call('/enrollments/'+notes.data.data.id+'/tasks/'+otherTask+'/proof','POST',undefined,ca)).r.status,409);
+ assert.equal((await call('/enrollments/'+notes.data.data.id+'/tasks/'+otherTask+'/proof','POST',undefined,ca)).r.status,200);
  const proof=await call(taskPath+'/proof','POST',undefined,ca);
  assert.equal(proof.r.status,200);assert.match(proof.data.data.token,/^[a-f0-9]{48}$/);
  assert.equal((await call(taskPath+'/proof','POST',undefined,ca)).data.data.token,proof.data.data.token);

@@ -11,14 +11,17 @@
     "admin:grant": "node --env-file-if-exists=../../.env --experimental-strip-types src/grant-admin.ts"
   },
   "dependencies": {
-    "express": "^5.1.0",
     "@prisma/client": "^6.0.0",
+    "@vercel/sandbox": "5.3.1",
+    "express": "^5.1.0",
     "express-rate-limit": "^7.5.0",
-    "@vercel/sandbox": "5.3.1"
+    "parse5": "^7.3.0",
+    "postcss": "^8.5.35",
+    "quickjs-emscripten": "^0.32.0",
+    "typescript": "^5.9.3"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
-    "@types/node": "^22.0.0",
-    "typescript": "^5.8.0"
+    "@types/node": "^22.0.0"
   }
 }

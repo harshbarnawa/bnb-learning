@@ -50,8 +50,8 @@ export function HomeIntro({ browse, preview }: { browse: (term: string) => void;
           {(
             [
               [Atom, 'React basics', 'React Starter Workshop', 'React Starter'],
-              [Layers, 'State & events', 'Todo App', 'Todo'],
-              [MessagesSquare, 'Real-time apps', 'Chat App', 'Chat'],
+              [Layers, 'HTML & CSS', 'Portfolio · 5 tasks', 'Portfolio'],
+              [MessagesSquare, 'State & events', 'Todo App', 'Todo'],
             ] as const
           ).map(([Icon, title, project, term]) => (
             <button key={term} onClick={() => browse(term)}>

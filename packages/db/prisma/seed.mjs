@@ -1,3 +1,4 @@
+import {publishLabs} from './labs.mjs';
 import { PrismaClient } from '@prisma/client';
 const db=new PrismaClient();
 const curricula=[
@@ -21,5 +22,6 @@ try {
  });
  await db.reward.upsert({where:{slug:'bnb-tshirt'},create:{slug:'bnb-tshirt',title:'BNB T-shirt',description:'Board N Byte merchandise. Inventory and sizing will be configured before publication.',kind:'MERCHANDISE'},update:{}});
  await db.reward.upsert({where:{slug:'plus-30-days'},create:{slug:'plus-30-days',title:'30-day Plus subscription',description:'Thirty days of Plus access after subscription entitlements are implemented.',kind:'SUBSCRIPTION',subscriptionPlan:'PLUS',subscriptionDays:30},update:{}});
+ await publishLabs(db);
  console.log('Starter catalog seeded. Existing published versions preserved.');
 } finally {await db.$disconnect();}

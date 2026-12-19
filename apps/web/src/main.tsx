@@ -1,3 +1,4 @@
+import {Thumbnail} from './thumbnail';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -258,7 +259,7 @@ function Demo({ project }: { project: Project }) {
 function ProjectCard({ project, onTry }: { project: Project; onTry: () => void }) {
   return (
     <article className="project-card">
-      <div className="project-symbol">{project.icon}</div>
+      <Thumbnail slug={project.id}/>
       <div className="tags">
         <span>{project.level}</span>
         <span>{project.premium ? 'Premium' : 'Free'}</span>

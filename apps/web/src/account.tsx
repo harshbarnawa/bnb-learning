@@ -1,3 +1,4 @@
+import {Ideas} from './ideas';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {ActivityHeatmap,AchievementGrid,LevelCard,ProjectBadges,ProjectProgressList} from './progress';
@@ -52,6 +53,7 @@ export function RewardsPage({account,onSignIn}:{account:Account|null;onSignIn:()
  const {progress:p,error,retry}=useLearningProgress(account?.id);
  return <><div className="page-heading"><h1>XP &amp; Rewards</h1><p>Verify tasks for XP. Complete a project to earn redeemable credits.</p></div>
  {account?(error?<ProgressError error={error} retry={retry}/>:p?<><div className="three-grid"><article className="stat"><small>Available credits</small><h2>{p.credits.toLocaleString()}</h2><p>From your credit ledger</p></article><article className="stat"><small>Verified XP</small><h2>{p.xp.toLocaleString()}</h2><p>From completed tasks</p></article><article className="stat"><small>Achievements</small><h2>{p.achievements.filter(a=>a.unlocked).length}</h2><p>Unlocked milestones</p></article></div><LevelCard progress={p}/></>:<p role="status">Loading your rewards…</p>):<section className="panel"><h2>Your learning rewards</h2><p>Sign in to see your XP, credits and achievements.</p><button className="primary" onClick={onSignIn}>Sign in</button></section>}
- <section className="panel"><h2>How credits work</h2><div className="three-grid credit-rules">{[['Basic','1'],['Intermediate','2'],['Advanced / Premium','5']].map(([t,n])=><article className="stat" key={t}><small>{t}</small><h2>{n}</h2><p>Credits per completed project</p></article>)}</div></section>
+ <section className="panel"><h2>Earn credits</h2><p>Each verified task earns XP. Finish every required task to earn credits once per project. XP tracks progress and cannot be spent. Check the store below for current Plus pass availability.</p><div className="three-grid credit-rules">{[['Basic','1'],['Intermediate','2'],['Advanced / Premium','5']].map(([t,n])=><article className="stat" key={t}><small>{t}</small><h2>{n}</h2><p>Credits per completed project</p></article>)}</div></section>
+ <Ideas key={account?.id} signedIn={!!account} onSignIn={onSignIn}/>
  <RewardStore key={account?.id??'guest'} account={account} credits={p?.credits??null} onSignIn={onSignIn} onBalanceChange={retry}/>{p&&<AchievementGrid progress={p}/>}</>;
 }

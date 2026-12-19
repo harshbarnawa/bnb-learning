@@ -1,3 +1,4 @@
+import {portfolioCheck,codeCheck} from './labs.ts';
 import {canAccess} from './subscriptions.ts';
 import type { PrismaClient, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
@@ -23,7 +24,7 @@ export function parseSubmission(body:unknown):Submission{
  return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:commitSha.toLowerCase()};
 }
 // A published task explicitly selects a trusted, server-owned checker.
-export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP';}
+export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP'||checker==='LAB_CHECK';}
 type Fetcher=typeof fetch;
 type Obj=Record<string,unknown>;
 function object(value:unknown):Obj|null{return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Obj:null}
@@ -50,14 +51,30 @@ async function file(base:string,path:string,sha:string,signal:AbortSignal,fetche
  const bytes=Buffer.from(row.content,'base64');if(bytes.length!==row.size)throw unavailable();
  return bytes.toString('utf8');
 }
-// Read files at an exact default-branch commit. Never clone or execute repository code.
-export async function verifyGithubEvidence(submission:Submission,token:string,fetcher:Fetcher=fetch):Promise<Evidence>{
+// Read files at an exact default-branch commit. Never clone a repository. Only lab functions run inside the bounded VM.
+export async function verifyGithubEvidence(submission:Submission,token:string,fetcher:Fetcher=fetch,lab?:{slug:string;key:string}):Promise<Evidence>{
  const signal=AbortSignal.timeout(12000);
  const base='/repos/'+encodeURIComponent(submission.owner)+'/'+encodeURIComponent(submission.repo);
  const metadata=object(await readJson(base,signal,fetcher));
  if(!metadata||metadata.private!==false||!Number.isSafeInteger(metadata.id)||Number(metadata.id)<=0||typeof metadata.full_name!=='string'||metadata.full_name.toLowerCase()!==submission.owner+'/'+submission.repo||typeof metadata.default_branch!=='string')throw failed('Repository must be public and accessible at the supplied URL.');
  const head=object(await readJson(base+'/commits/'+encodeURIComponent(metadata.default_branch),signal,fetcher));
  if(!head||head.sha!==submission.commitSha)throw failed('Push your work to the default branch and submit its latest full commit SHA.');
+ if(lab){
+  const get=(path:string)=>file(base,path,submission.commitSha,signal,fetcher);
+  if((await get('.bnb-verification'))?.trim()!==token)throw failed('Push the exact proof in .bnb-verification at the repository root.');
+  let reason:string|null;
+  if(lab.slug==='portfolio'){
+   const [html,css]=await Promise.all([get('index.html'),get('style.css')]);
+   if(!html||!css)throw failed('Commit index.html and style.css at the repository root.');
+   reason=portfolioCheck(html,css,Number(/^portfolio-(\d+)$/.exec(lab.key)?.[1]));
+  }else{
+   const source=await get('src/logic.js');if(!source)throw failed('Commit src/logic.js to your default branch.');
+   const app=lab.key==='interface'?(await get('src/App.jsx')??await get('src/App.tsx')):'';
+   reason=await codeCheck(lab.slug,lab.key,source,app??'');
+  }
+  if(reason)throw failed(reason);
+  return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha:submission.commitSha};
+ }
  const [proof,pkg,html]=await Promise.all([
   file(base,'.bnb-verification',submission.commitSha,signal,fetcher),
   file(base,'package.json',submission.commitSha,signal,fetcher),

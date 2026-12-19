@@ -29,7 +29,7 @@ A project-based developer learning platform by Board N Byte. Students work throu
 React, TypeScript, Vite, shared CSS tokens, Express, PostgreSQL/Prisma, GitHub verification, PostgreSQL-backed job queue, and optional isolated Vercel Sandbox worker.
 
 ## Status
-MVP implementation includes account authentication, versioned curriculum, admin editing, premium entitlements, reward redemption, and supported GitHub verification. The React Starter Workshop has a complete static setup checker; advanced projects require additional functional checkers. Hosted payments and runtime verification are disabled by default. See the deployment checklist before public release. Never commit credentials, private test fixtures or student data. Public source visibility does not imply an open-source license.
+MVP implementation includes account authentication, versioned curriculum, admin editing, premium entitlements, reward redemption, and supported GitHub verification. Built-in labs check committed files, JavaScript function behavior and required interface structure. Hosted payments and runtime verification are disabled by default. See the deployment checklist before public release. Never commit credentials, private test fixtures or student data. Public source visibility does not imply an open-source license.
 
 ## Run and understand the project
 - [Local setup, Prisma Studio and Postman](docs/local-development.md)
@@ -37,7 +37,7 @@ MVP implementation includes account authentication, versioned curriculum, admin 
 - [Development notes](notes.txt)
 
 ## Project verification and administration
-The catalog reports whether all phases have enabled checks. Use React Starter Workshop for the end-to-end verification flow. Projects marked practice-only can have incomplete checks. Task XP is separate from the one-time project reward. Existing awards count toward that project's credit limit without reducing an existing balance.
+The catalog reports whether all phases have enabled checks. Start with HTML & CSS Portfolio for five cumulative GitHub checks. Projects marked practice-only can have incomplete checks. Task XP is separate from the one-time project reward. Existing awards count toward that project's credit limit without reducing an existing balance.
 
 Administrators can use Students to find learners by name or username and revoke their active sessions. Revocation takes effect on the next authenticated API request. It does not delete accounts or change roles.
 
@@ -51,3 +51,11 @@ Use the API service environment only. Never add secrets to Vite, the repo, chat 
 - The API exposes provider availability at /api/v1/auth/options. WEB_ORIGIN must begin with the actual public web origin.
 - One-time INR passes last 30 days. Plus defaults to 19900 paise and Pro to 39900 paise. Configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and a separate RAZORPAY_WEBHOOK_SECRET. Register payment_link.paid at https://bnb-learning-api-zwbe.onrender.com/api/v1/webhooks/razorpay. First test in an isolated non-production environment with a separate database, matching callback origin and test credentials. Set PAYMENTS_ENABLED=true for checkout. Production requires live credentials and PAYMENTS_ALLOW_LIVE=true. A browser redirect alone cannot grant a pass. Check refunds, support policies, commercial hosting eligibility and actual premium content before launch.
 - A learner can download bnb-check.mjs from task help and run it from the Vite project root with Node 22. This diagnostic checks package folders and loopback HTTP only. The API never accepts a local pass as proof.
+
+## Guided labs and idea credits
+
+1. Start HTML & CSS Portfolio and generate the public proof. In a dedicated public repo, commit .bnb-verification, index.html and style.css at the root. Push the default branch and submit its repository URL and the 40-character SHA from `git rev-parse HEAD`.
+2. Verify each phase in order. Each successful check adds 20 XP once. The fifth grants the project badge and one credit. HTML/CSS rules inspect source structure, not rendered appearance.
+3. React labs use a committed Vite starter, named exports in src/logic.js evaluated in a bounded QuickJS WebAssembly context, then a JSX source check. Check the full UI and local server manually. No lab can attest to past activity on a learner's device. Configure GITHUB_VERIFIER_TOKEN on the server for higher GitHub request capacity.
+4. In XP & Rewards, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
+5. The launch reward has five 30-day Plus passes at 500 credits each. Admin → Rewards controls price and remaining inventory. Repeated seeds preserve grants, stock and custom reward settings.

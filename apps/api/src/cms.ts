@@ -16,7 +16,7 @@ function slug(value:unknown,name:string){const v=str(value,2,60,name);if(!/^[a-z
 function integer(value:unknown,min:number,max:number,name:string){if(typeof value!=='number'||!Number.isInteger(value)||value<min||value>max)throw problem(400,'INVALID_CURRICULUM',name+' must be an integer between '+min+' and '+max+'.');return value}
 function difficulty(value:unknown):Difficulty{if(value!=='BASIC'&&value!=='INTERMEDIATE'&&value!=='ADVANCED')throw problem(400,'INVALID_CURRICULUM','Choose a difficulty.');return value}
 function tier(value:unknown):Plan{if(value!=='FREE'&&value!=='PLUS'&&value!=='PRO')throw problem(400,'INVALID_CURRICULUM','Choose an access plan.');return value}
-function checker(value:unknown):TaskChecker{if(value!=='NONE'&&value!=='GITHUB_REACT_SETUP'&&value!=='VITE_RUNTIME')throw problem(400,'INVALID_CURRICULUM','Choose a supported verification template.');return value}
+function checker(value:unknown):TaskChecker{if(value!=='LAB_CHECK'&&value!=='NONE'&&value!=='GITHUB_REACT_SETUP'&&value!=='VITE_RUNTIME')throw problem(400,'INVALID_CURRICULUM','Choose a supported verification template.');return value}
 type DraftTask={logicalKey:string;title:string;instructions:string;position:number;xp:number;eligible:boolean;checker:TaskChecker};
 type DraftPhase={title:string;position:number;tasks:DraftTask[]};
 type Draft={difficulty:Difficulty;accessTier:Plan;phases:DraftPhase[]};
@@ -40,7 +40,8 @@ export function parseDraft(body:unknown):Draft&{revision:number}{
  return {revision,difficulty:difficulty(data.difficulty),accessTier:tier(data.accessTier),phases};
 }
 // A draft can be incomplete, but publication fails closed instead of offering unverifiable progress.
-export function validateDraft(draft:Draft,runtimeReady:boolean){
+import {labs,portfolio} from '../../../packages/contracts/src/labs.ts';
+export function validateDraft(draft:Draft,runtimeReady:boolean,slug=''){
  const blockers:string[]=[],warnings:string[]=[];
  const tasks=draft.phases.flatMap(p=>p.tasks.map(t=>({p,t})));
  if(!draft.phases.length)blockers.push('Add at least one phase.');
@@ -55,11 +56,15 @@ export function validateDraft(draft:Draft,runtimeReady:boolean){
   }
  }
  const setups=tasks.filter(x=>x.t.checker==='GITHUB_REACT_SETUP'),runtimes=tasks.filter(x=>x.t.checker==='VITE_RUNTIME');
- if(setups.length!==1||tasks[0]?.t.checker!=='GITHUB_REACT_SETUP')blockers.push('Use exactly one GitHub React setup checker as the first task.');
+ if(tasks.some(x=>x.t.checker==='LAB_CHECK')){
+ const lab=labs.find(l=>l.slug===slug);
+ const expected=slug==='portfolio'?portfolio.map((_,i)=>'portfolio-'+(i+1)):lab?['setup',...lab.features.map((_,i)=>'logic-'+(i+1)),'interface']:[];
+ if(expected.length!==tasks.length||tasks.some(({t},i)=>t.logicalKey!==expected[i]||t.checker!==(expected[i]==='setup'?'GITHUB_REACT_SETUP':'LAB_CHECK')))blockers.push('Built-in labs must retain their original task keys, order and checks.');
+ }else if(setups.length!==1||tasks[0]?.t.checker!=='GITHUB_REACT_SETUP')blockers.push('Use exactly one GitHub React setup checker as the first task.');
  if(runtimes.length>1)blockers.push('Only one Vite runtime checker is supported per project version.');
  if(runtimes.length&&!runtimeReady)blockers.push('Runtime verification is disabled. Enable and test the isolated worker before publishing this curriculum.');
  if(draft.accessTier!=='FREE')warnings.push('Premium content requires the configured subscription tier.');
- warnings.push('The available templates verify committed Vite/React setup and optional installation/build/HTTP response, not custom app features. Functional checker templates are pending.');
+ warnings.push('Keep instructions consistent with the configured checks. Changing text does not change the tests.');
  return {valid:blockers.length===0,blockers,warnings,phaseCount:draft.phases.length,taskCount:tasks.length};
 }
 
@@ -105,7 +110,7 @@ export async function newDraft(db:PrismaClient,projectId:string){
 export async function readVersion(db:PrismaClient,id:string){
  const version=await db.projectVersion.findUnique({where:{id},include:{...versionInclude,project:{select:{id:true,slug:true,title:true,module:{select:{title:true}}}}}});
  if(!version)throw problem(404,'NOT_FOUND','Curriculum version not found.');
- return {version,validation:validateDraft(version,runtimeEnabled())};
+ return {version,validation:validateDraft(version,runtimeEnabled(),version.project.slug)};
 }
 export async function saveDraft(db:PrismaClient,id:string,body:unknown){
  const draft=parseDraft(body);
@@ -130,7 +135,7 @@ export async function publishDraft(db:PrismaClient,id:string,actorId:string,body
   if(!draft)throw problem(404,'NOT_FOUND','Curriculum version not found.');
   if(draft.state!=='DRAFT')throw problem(409,'IMMUTABLE_VERSION','Only a draft may be published.');
   if(draft.revision!==revision)throw problem(409,'DRAFT_CHANGED','Reload the latest draft before publishing.');
-  const result=validateDraft(draft,runtimeEnabled());
+  const result=validateDraft(draft,runtimeEnabled(),(await tx.project.findUniqueOrThrow({where:{id:draft.projectId}})).slug);
   if(!result.valid)throw problem(409,'VALIDATION_FAILED',result.blockers[0]??'Draft validation failed.');
   const changed=await tx.projectVersion.updateMany({where:{id,state:'DRAFT',revision},data:{state:'PUBLISHED',revision:{increment:1},publishedAt:new Date(),publishedById:actorId}});
   if(changed.count!==1)throw problem(409,'DRAFT_CHANGED','This draft was changed. Reload it.');

@@ -162,3 +162,9 @@ Phase 10 - Release readiness
 - Phase 8: added admin-only student lookup and session revocation. Achievement rules remain code-defined.
 - Phase 9: kept payment and sandbox settings unchanged. No live charge or gateway credentials used.
 - Phase 10: local disposable PostgreSQL and Chromium checks. Still needed for wider launch: functional checkers beyond setup/build, hosted owner onboarding, payment sandbox and hosted runtime checks, recovery and email verification. Do not grant a role without confirming the owner.
+
+2026-12-19 — Identity, billing and task diagnostics
+- Google and GitHub code flows with state, PKCE, verified provider emails and provider IDs. Added optional Resend confirmation and reset links, one-use token digests and session invalidation on reset. Additive migration only.
+- Owner approved Plus INR 199 and Pro INR 399 for 30-day passes. Return to subscriptions after hosted checkout. Production rejects test-mode payment configuration. No live keys or test charges used.
+- Added footer attribution, local Vite diagnostics and verification guidance. Local checks cannot award progress.
+- Before marketing paid access: connect merchant, OAuth apps and sender, exercise staging checkout and webhooks, confirm owner admin username, finish per-feature checkers, publish Pro material and review hosting terms.

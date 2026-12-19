@@ -40,3 +40,14 @@ MVP implementation includes account authentication, versioned curriculum, admin 
 The catalog reports whether all phases have enabled checks. Use React Starter Workshop for the end-to-end verification flow. Projects marked practice-only can have incomplete checks. Task XP is separate from the one-time project reward. Existing awards count toward that project's credit limit without reducing an existing balance.
 
 Administrators can use Students to find learners by name or username and revoke their active sessions. Revocation takes effect on the next authenticated API request. It does not delete accounts or change roles.
+
+## Activation checklist
+
+Use the API service environment only. Never add secrets to Vite, the repo, chat or screenshots.
+
+- Google Web OAuth redirect URI `https://bnb-learning.vercel.app/api/v1/auth/google/callback`. Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
+- GitHub OAuth App callback URL `https://bnb-learning.vercel.app/api/v1/auth/github/callback`. Configure GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET. Login requires a verified primary email. Existing users keep their original sign-in method.
+- Configure RESEND_API_KEY and EMAIL_FROM with a verified sender. Confirmation and password reset links expire after 30 minutes. Existing accounts can request a new confirmation on the dashboard. Confirmation is optional for legacy password access.
+- The API exposes provider availability at /api/v1/auth/options. WEB_ORIGIN must begin with the actual public web origin.
+- One-time INR passes last 30 days. Plus defaults to 19900 paise and Pro to 39900 paise. Configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and a separate RAZORPAY_WEBHOOK_SECRET. Register payment_link.paid at https://bnb-learning-api-zwbe.onrender.com/api/v1/webhooks/razorpay. First test in an isolated non-production environment with a separate database, matching callback origin and test credentials. Set PAYMENTS_ENABLED=true for checkout. Production requires live credentials and PAYMENTS_ALLOW_LIVE=true. A browser redirect alone cannot grant a pass. Check refunds, support policies, commercial hosting eligibility and actual premium content before launch.
+- A learner can download bnb-check.mjs from task help and run it from the Vite project root with Node 22. This diagnostic checks package folders and loopback HTTP only. The API never accepts a local pass as proof.

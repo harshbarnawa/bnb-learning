@@ -2,22 +2,27 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {ActivityHeatmap,AchievementGrid,LevelCard,ProjectBadges,ProjectProgressList} from './progress';
 import type {Progress} from './progress';
-export type Account={id:string;email:string;username:string;name:string;phone:string|null;avatarUrl:string|null;role:'STUDENT'|'ADMIN'};
+export type Account={emailVerifiedAt:string|null;id:string;email:string;username:string;name:string;phone:string|null;avatarUrl:string|null;role:'STUDENT'|'ADMIN'};
+import {useOptions} from './identity';
 import { api } from './api';
 export { api } from './api';
 import { RewardStore } from './rewards';
 import {useMembership} from './subscriptions';
 export function Avatar({account}:{account:Account}){return account.avatarUrl?<img className="account-avatar" src={account.avatarUrl} alt="Profile photo"/>:<span className="account-avatar initials">{(account.name||account.username).slice(0,2).toUpperCase()}</span>}
 export function AuthForm({mode,onMode,onSuccess}:{mode:'login'|'register';onMode:()=>void;onSuccess:(account:Account)=>void}){
+ const options=useOptions();const [forgot,setForgot]=useState(false),[notice,setNotice]=useState('');
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[username,setUsername]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{const account=await api<Account>('/auth/'+mode,'POST',mode==='register'?{email,password,name,username}:{email,password});setPassword('');onSuccess(account)}catch(e){setError(e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)}}
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{if(forgot){await api('/auth/forgot','POST',{email});setNotice('If this email has a password account, check your inbox for a reset link.');return}const account=await api<Account>('/auth/'+mode,'POST',mode==='register'?{email,password,name,username}:{email,password});setPassword('');onSuccess(account)}catch(e){setError(e instanceof Error?e.message:'Request failed.')}finally{setBusy(false)}}
  return <form className="account-form" onSubmit={submit}>
+ {!forgot&&(options.github||options.google)&&<div className="providers">{options.google&&<a href="/api/v1/auth/google/start">Continue with Google</a>}{options.github&&<a href="/api/v1/auth/github/start">Continue with GitHub</a>}<small>or use your email</small></div>}
  {mode==='register'&&<><label>Full name<input required maxLength={80} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>Username<input required pattern="[a-z0-9_]{3,24}" maxLength={24} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="your_username"/></label></>}
  <label>Email<input type="email" required maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
- <label>Password<input type="password" required minLength={mode==='register'?12:1} maxLength={128} autoComplete={mode==='register'?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/></label>
- {mode==='register'&&<small>Use at least 12 characters. Email verification is not yet available.</small>}
- {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':mode==='register'?'Create account':'Sign in'}</button>
- <button type="button" disabled={busy} onClick={()=>{setError('');setPassword('');onMode()}}>{mode==='register'?'Already have an account? Sign in':'New here? Create an account'}</button></form>
+ {!forgot&&<label>Password<input type="password" required minLength={mode==='register'?12:1} maxLength={128} autoComplete={mode==='register'?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+ {mode==='register'&&<small>Use at least 12 characters. {options.email?'Check your inbox after signing up.':''}</small>}
+ {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':forgot?'Send reset link':mode==='register'?'Create account':'Sign in'}</button>
+ {notice&&<p role="status">{notice}</p>}
+ {mode==='login'&&options.email&&<button type="button" disabled={busy} onClick={()=>{setForgot(!forgot);setPassword('');setNotice('');setError('')}}>{forgot?'Back to sign in':'Forgot password?'}</button>}
+ {!forgot&&<button type="button" disabled={busy} onClick={()=>{setError('');setPassword('');onMode()}}>{mode==='register'?'Already have an account? Sign in':'New here? Create an account'}</button>}</form>
 }
 function useLearningProgress(accountId:string|undefined){
  const [progress,setProgress]=useState<Progress|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);

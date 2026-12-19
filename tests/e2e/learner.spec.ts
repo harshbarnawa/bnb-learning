@@ -85,3 +85,16 @@ test('home example, sidebar and project discovery work together',async({page})=>
  await page.getByRole('button',{name:'Reset filters'}).click();
  await expect(page.locator('article.project-card')).toHaveCount(1);
 });
+
+test('attribution, subscriptions and availability of configured providers',async({page})=>{
+ await page.route('**/api/v1/auth/options',route=>route.fulfill({json:{data:{google:true,github:true,email:true}}}));
+ await page.goto('/#subscriptions');
+ await expect(page.getByRole('link',{name:'Developed by Harsh Barnawa'})).toHaveAttribute('href','https://harshbarnawa.in');
+ await expect(page.getByText(/₹199/)).toBeVisible();
+ await expect(page.getByText(/₹399/)).toBeVisible();
+ await page.locator('header').getByRole('button',{name:'Sign in'}).click();
+ await expect(page.getByText('Continue with Google')).toHaveAttribute('href','/api/v1/auth/google/start');
+ await expect(page.getByText('Continue with GitHub')).toHaveAttribute('href','/api/v1/auth/github/start');
+ await page.getByText('Forgot password?').click();
+ await expect(page.getByText('Send reset link')).toBeVisible();
+});

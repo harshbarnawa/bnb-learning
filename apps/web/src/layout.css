@@ -398,3 +398,11 @@ main h2,
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
+.footer-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.footer-bottom a{color:#effff9;text-decoration:underline;text-underline-offset:3px}
+.footer-bottom a:hover{color:var(--bnb-mint)}
+.providers{display:grid;gap:10px;text-align:center}
+.providers a{border:1px solid var(--bnb-border-strong);padding:10px;border-radius:7px;font-weight:550}
+.providers a:hover,.check-help{background:var(--bnb-neutral)}
+.check-help{padding:15px;margin:16px 0;border-radius:8px;overflow-wrap:anywhere}
+.check-help summary{cursor:pointer;font-weight:600}

@@ -12,11 +12,11 @@ const providerId=/^plink_[A-Za-z0-9]+$/;
 export function paymentConfig():Config|null{
  const keyId=process.env.RAZORPAY_KEY_ID??'',secret=process.env.RAZORPAY_KEY_SECRET??'',webhookSecret=process.env.RAZORPAY_WEBHOOK_SECRET??'';
  if(process.env.PAYMENTS_ENABLED!=='true'||!secret||!webhookSecret)return null;
- const mode=keyId.startsWith('rzp_test_')?'TEST':keyId.startsWith('rzp_live_')&&process.env.PAYMENTS_ALLOW_LIVE==='true'?'LIVE':null;
+ const mode=keyId.startsWith('rzp_test_')&&process.env.NODE_ENV!=='production'?'TEST':keyId.startsWith('rzp_live_')&&process.env.PAYMENTS_ALLOW_LIVE==='true'?'LIVE':null;
  return mode?{keyId,secret,webhookSecret,mode}:null;
 }
 function price(plan:PaidPlan){
- const n=Number(process.env[plan==='PLUS'?'PLUS_PRICE_PAISE':'PRO_PRICE_PAISE']);
+ const n=Number(process.env[plan==='PLUS'?'PLUS_PRICE_PAISE':'PRO_PRICE_PAISE']??(plan==='PLUS'?19900:39900));
  return Number.isInteger(n)&&n>=100&&n<=10000000?n:null;
 }
 export function plans(){
@@ -47,7 +47,7 @@ function gateway(config:Config):Gateway{
    if(!res.ok)throw Error('Gateway rejected request');return await res.json();
   }catch{throw fail(502,'GATEWAY_UNAVAILABLE','Payment gateway could not confirm this request. Check payment history before retrying.')}
  }
- return {create:row=>request('','POST',{amount:row.amount,currency:row.currency,reference_id:row.id,description:'BNB Learning '+row.plan+' - 30 day pass',accept_partial:false,expire_by:Math.floor(row.expiresAt.getTime()/1000),notify:{sms:false,email:false},reminder_enable:false}),fetch:id=>{if(!providerId.test(id))throw fail(400,'INVALID_PAYMENT','Invalid payment identifier.');return request('/'+id)}};
+ return {create:row=>request('','POST',{amount:row.amount,currency:row.currency,reference_id:row.id,description:'BNB Learning '+row.plan+' - 30 day pass',accept_partial:false,callback_url:(process.env.WEB_ORIGIN??'http://localhost:5173').split(',')[0].trim()+'/?payment=return',callback_method:'get',expire_by:Math.floor(row.expiresAt.getTime()/1000),notify:{sms:false,email:false},reminder_enable:false}),fetch:id=>{if(!providerId.test(id))throw fail(400,'INVALID_PAYMENT','Invalid payment identifier.');return request('/'+id)}};
 }
 const select={id:true,plan:true,amount:true,currency:true,days:true,state:true,checkoutUrl:true,expiresAt:true,paidAt:true,createdAt:true} as const;
 export async function paymentHistory(db:PrismaClient,userId:string){return db.paymentCheckout.findMany({where:{userId},orderBy:{createdAt:'desc'},take:50,select})}
@@ -77,7 +77,7 @@ export async function createCheckout(db:PrismaClient,userId:string,body:unknown)
   const active=await tx.paymentCheckout.findUnique({where:{activeKey:userId}});
   if(active){
    if(active.state==='CREATING'&&!active.providerId&&active.expiresAt<=new Date())await tx.paymentCheckout.update({where:{id:active.id},data:{state:'EXPIRED',activeKey:null}});
-   else {if(active.plan!==plan||active.mode!==config.mode)throw fail(409,'CHECKOUT_PENDING','Resolve the existing checkout in payment history first.');return {row:active,created:false}}
+   else {if(active.plan!==plan||active.amount!==amount||active.mode!==config.mode)throw fail(409,'CHECKOUT_PENDING','Resolve the existing checkout in payment history first.');return {row:active,created:false}}
   }
   const row=await tx.paymentCheckout.create({data:{userId,plan,amount,mode:config.mode,activeKey:userId,expiresAt:new Date(Date.now()+60*60000)}});
   return {row,created:true};

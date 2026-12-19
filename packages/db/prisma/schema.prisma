@@ -29,7 +29,26 @@ enum PublicationState {
   PUBLISHED
   ARCHIVED
 }
+model Identity {
+ provider String
+ subject String
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@id([provider,subject])
+ @@unique([userId,provider])
+}
+model EmailAction {
+ digest String @id
+ kind String
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ expiresAt DateTime
+ @@unique([userId,kind])
+}
 model User {
+ emailVerifiedAt DateTime?
+ identities Identity[]
+ emailActions EmailAction[]
   id String @id @default(uuid())
   email String @unique
   username String @unique

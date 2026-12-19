@@ -1,3 +1,4 @@
+import {identity,sendAction} from './identity.ts';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { PrismaClient, Prisma } from '@prisma/client';
@@ -19,7 +20,7 @@ const cookieName = production ? '__Host-bnb_session' : 'bnb_session';
 const sessionMs = 7 * 24 * 60 * 60 * 1000;
 const allowedOrigins = new Set((process.env.WEB_ORIGIN ?? 'http://localhost:5173,http://127.0.0.1:5173').split(',').map(s=>s.trim()));
 const derive = promisify(scrypt);
-const profileSelect = { id:true, email:true, username:true, name:true, phone:true, avatarUrl:true, role:true, createdAt:true } as const;
+const profileSelect = { emailVerifiedAt:true,id:true, email:true, username:true, name:true, phone:true, avatarUrl:true, role:true, createdAt:true } as const;
 type Profile = Prisma.UserGetPayload<{select:typeof profileSelect}>;
 const fail = (res:Response,status:number,code:string,message:string) => res.status(status).json({error:{code,message}});
 const hash = (value:string) => createHash('sha256').update(value).digest('hex');
@@ -87,11 +88,12 @@ app.get('/api/v1/ready',async(_req,res)=>{
  try{await db.$queryRaw`SELECT 1`;await db.learningModule.count();return res.json({data:{status:'ready',service:'bnb-api'}})}
  catch{return fail(res,503,'DATABASE_UNAVAILABLE','Database is not ready. Try again shortly.')}
 });
+identity(app,db,rateLimit({windowMs:900000,limit:15}),current,newSession,passwordHash);
 app.post('/api/v1/auth/register',authLimit,async(req,res)=>{
  const {email,username,name,password}=req.body??{};
  if(!emailValid(email)||!userValid(username)||typeof name!=='string'||!name.trim()||name.trim().length>80||!passwordValid(password))return fail(res,400,'INVALID_INPUT','Use a valid email, lowercase username (3–24 characters), name, and password (12–128 characters).');
  const user=await db.user.create({data:{email:email.toLowerCase(),username,name:name.trim(),passwordHash:await passwordHash(password)},select:profileSelect});
- await newSession(req,res,user.id);return res.status(201).json({data:user});
+ await newSession(req,res,user.id);void sendAction(db,user,'verify').catch(()=>{});return res.status(201).json({data:user});
 });
 app.post('/api/v1/auth/login',authLimit,async(req,res)=>{
  const {email,password}=req.body??{};

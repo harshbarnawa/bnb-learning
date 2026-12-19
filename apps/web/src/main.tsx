@@ -30,6 +30,7 @@ const icons = {
   settings: Settings,
   admin: ShieldCheck,
 };
+import {AccountAction,EmailNotice} from './identity';
 import { api, Avatar, AuthForm, Profile, Dashboard, RewardsPage } from './account';
 import type { Account } from './account';
 import { Catalog } from './catalog';
@@ -284,6 +285,9 @@ function ProjectCard({ project, onTry }: { project: Project; onTry: () => void }
     </article>
   );
 }
+if(new URLSearchParams(location.search).get('payment')==='return'){
+ history.replaceState(null,'','/#subscriptions');
+}
 function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [page, setPage] = useState<Page>(pageFromHash);
@@ -485,6 +489,8 @@ function App() {
       </aside>
       <div className="workspace">
         <main>
+          <AccountAction/>
+          {account&&!account.emailVerifiedAt&&(page==='settings'||page==='dashboard')&&<EmailNotice/>}
           {accountError && <p role="alert">{accountError}</p>}
           {!sessionReady && privatePages.includes(page) && <p>Checking session…</p>}
           {account &&
@@ -675,7 +681,7 @@ function App() {
               </a>
             </div>
           </div>
-          <div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved.</div>
+          <div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved. <a href="https://harshbarnawa.in" target="_blank" rel="noopener noreferrer">Developed by Harsh Barnawa</a></div>
         </footer>
       </div>
       {showAuth && (

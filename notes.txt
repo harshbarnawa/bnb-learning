@@ -154,3 +154,11 @@ Phase 10 - Release readiness
 - I deployed the new Render Free backend and kept all older services untouched. Six migrations ran successfully and 18 database tables exist. Seeded the initial module and projects.
 - I added the Vercel same-origin API rewrite. The deployed /api/v1/ready endpoint returned ready. The live project catalog loaded actual database projects, showed premium locks and required sign-in for free enrollment.
 - No hosted student/admin account has been created yet. Next: register owner's account, confirm username before admin grant, test signed-in experience and add more functional checkers. Live payment and runtime verification remain disabled.
+
+2026-12-19 — Learning experience and completion rules
+- Phases 1–2: neutral light interface, collapsible navigation, live React counter, project shortcuts. Public navigation works while the API wakes up.
+- Phases 3–5: kept the existing dashboard, pinned progress and resume workflow. Added module, level and plan filters and curriculum previews.
+- Phases 6–7: catalog flags incomplete verification coverage. Task XP stays separate from a single completion award (1/2/5). Static and runtime paths use the same proof lock and account for historical task credits. No migration or balance reset.
+- Phase 8: added admin-only student lookup and session revocation. Achievement rules remain code-defined.
+- Phase 9: kept payment and sandbox settings unchanged. No live charge or gateway credentials used.
+- Phase 10: local disposable PostgreSQL and Chromium checks. Still needed for wider launch: functional checkers beyond setup/build, hosted owner onboarding, payment sandbox and hosted runtime checks, recovery and email verification. Do not grant a role without confirming the owner.

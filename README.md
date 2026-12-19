@@ -9,7 +9,7 @@ A project-based developer learning platform by Board N Byte. Students work throu
 - Versioned modules → projects → phases → tasks; guided task instructions.
 - GitHub-linked verification with static checks and isolated runtime tests; no self-awarded completion.
 - XP, levels, achievements, project badges, activity heatmap and streaks.
-- Credits per eligible verified task: basic 1, intermediate 2, advanced or premium 5. Redeem for merchandise or subscription rewards.
+- Credits per completed eligible project: basic 1, intermediate 2, advanced or premium 5. Redeem for merchandise or subscription rewards.
 - Editable developer profile, Free/Plus/Pro plans, and admin draft/preview/test/publish workflow.
 - Future contextual BNB AI mentor.
 
@@ -35,3 +35,8 @@ MVP implementation includes account authentication, versioned curriculum, admin 
 - [Local setup, Prisma Studio and Postman](docs/local-development.md)
 - [Deployment and release checklist](docs/deployment.md)
 - [Development notes](notes.txt)
+
+## Project verification and administration
+The catalog reports whether all phases have enabled checks. Use React Starter Workshop for the end-to-end verification flow. Projects marked practice-only can have incomplete checks. Task XP is separate from the one-time project reward. Existing awards count toward that project's credit limit without reducing an existing balance.
+
+Administrators can use Students to find learners by name or username and revoke their active sessions. Revocation takes effect on the next authenticated API request. It does not delete accounts or change roles.

@@ -1,7 +1,7 @@
 import {canAccess} from './subscriptions.ts';
 import type {PrismaClient,Prisma,RuntimeJob} from '@prisma/client';
 import {randomUUID} from 'node:crypto';
-import {VerificationError,potentialCredits} from './verification.ts';
+import {VerificationError,projectAward} from './verification.ts';
 
 export const runtimeEnabled=()=>process.env.RUNTIME_VERIFICATION_ENABLED==='true';
 export function hasRuntimeChecker(checker:string){return checker==='VITE_RUNTIME';}
@@ -72,9 +72,8 @@ export async function finishRuntimeJob(db:PrismaClient,jobId:string,leaseToken:s
   const locked=await tx.repositoryProof.updateMany({where:{enrollmentId:job.enrollmentId,repositoryId:job.repositoryId,token:proof.token},data:{repositoryFullName:job.repositoryFullName}});
   if(locked.count!==1)throw problem(409,'REPOSITORY_LOCKED','Linked repository changed.');
   if(await tx.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId:job.enrollmentId,taskId:job.taskId}}}))return true;
-  const xp=task.eligible?task.xp:0,credits=potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier);
+  const xp=task.eligible?task.xp:0,credits=await projectAward(tx,enrollment,job.taskId);
   await tx.taskCompletion.create({data:{enrollmentId:job.enrollmentId,taskId:job.taskId,repositoryId:job.repositoryId,commitSha:job.commitSha,xp,credits}});
-  if(credits)await tx.creditEvent.create({data:{userId:enrollment.userId,sourceKey:'verified-task:'+job.enrollmentId+':'+job.taskId,delta:credits}});
   return true;
  });
 }

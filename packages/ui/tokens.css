@@ -1,21 +1,21 @@
 :root {
   /* Single source of truth for the light-only BNB palette. */
-  --bnb-mint: #28e88e;
+  --bnb-mint: #29d79f;
   --bnb-green: #0e9d5c;
   --bnb-accent-text: #087344;
-  --bnb-dark-green: #13291e;
+  --bnb-dark-green: #172338;
   --bnb-on-accent: #062a18;
-  --bnb-ink: #111713;
-  --bnb-muted: #52665b;
-  --bnb-bg: #eefdf6;
-  --bnb-soft-green: #e4f8ec;
+  --bnb-ink: #172134;
+  --bnb-muted: #536074;
+  --bnb-bg: #f4f6fa;
+  --bnb-soft-green: #f3f6fa;
   --bnb-active: #e2faed;
   --bnb-surface: #ffffff;
-  --bnb-canvas: #f7faf8;
-  --bnb-neutral: #f4f6f5;
-  --bnb-border: #d8e8df;
-  --bnb-border-strong: #cfded5;
-  --bnb-line: #ecf1ed;
+  --bnb-canvas: #ffffff;
+  --bnb-neutral: #f5f7fa;
+  --bnb-border: #dfe4ec;
+  --bnb-border-strong: #c8d0dc;
+  --bnb-line: #edf0f4;
   --bnb-danger-soft: #f1a5a5;
   --bnb-warning-soft: #efce7c;
   --bnb-success-soft: #38d991;
@@ -26,11 +26,11 @@
   --bnb-sidebar-hover: #076748;
   --bnb-sidebar-active: #06583d;
   --bnb-sidebar-muted: #e1f8ed;
-  --bnb-footer-bg: #13291e;
-  --bnb-footer-muted: #c5d9ce;
-  --bnb-footer-border: #365045;
-  --bnb-radius: 14px;
+  --bnb-footer-bg: #172338;
+  --bnb-footer-muted: #c7d0e0;
+  --bnb-footer-border: #354259;
+  --bnb-radius: 10px;
   color-scheme: light;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 :focus-visible { outline: 3px solid var(--bnb-accent-text); outline-offset: 3px; }

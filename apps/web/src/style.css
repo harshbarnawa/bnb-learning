@@ -26,16 +26,6 @@ footer { padding:32px 44px 18px; background:var(--bnb-neutral); }
 
 /* Navigation surfaces share the BNB palette; content stays light. */
 .topbar { background: var(--bnb-surface); }
-.sidebar { background: var(--bnb-sidebar-bg); color: var(--bnb-surface); border-right-color: var(--bnb-sidebar-bg); }
-.sidebar .nav-heading, .sidebar-bottom p:last-child { color: var(--bnb-sidebar-muted); }
-.sidebar nav a { color: var(--bnb-surface); }
-.sidebar nav a:hover, .sidebar-bottom button:hover { background: var(--bnb-sidebar-hover); }
-.sidebar nav .active { background: var(--bnb-sidebar-active); color: var(--bnb-surface); box-shadow: inset 3px 0 var(--bnb-mint); }
-.sidebar .nav-icon { color: var(--bnb-sidebar-muted); }
-.sidebar nav .active .nav-icon { color: var(--bnb-mint); }
-.sidebar-bottom button { background: transparent; color: var(--bnb-surface); }
-.sidebar-bottom p:last-child { border-top-color: var(--bnb-sidebar-hover); }
-.sidebar :focus-visible, footer :focus-visible { outline-color: var(--bnb-mint); }
 footer { background: var(--bnb-footer-bg); color: var(--bnb-surface); border-top-color: var(--bnb-footer-border); }
 footer .brand { color: var(--bnb-surface); }
 footer .brand-dot { color: var(--bnb-mint); }

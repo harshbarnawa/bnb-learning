@@ -69,3 +69,19 @@ test('mobile menu keeps navigation usable and layout within viewport',async({pag
  await expect(page.getByRole('heading',{name:'Project library'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(392);
 });
+
+test('home example, sidebar and project discovery work together',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Increase count'}).click();
+ await expect(page.getByLabel('Counter value')).toHaveText('1');
+ await page.getByRole('button',{name:'Toggle sidebar'}).click();
+ await expect(page.getByRole('complementary')).toBeHidden();
+ await page.getByRole('button',{name:/React basics/}).click();
+ await page.getByLabel('Filter levels').selectOption('BASIC');
+ await page.getByText('View curriculum',{exact:true}).click();
+ await expect(page.getByText('Create and publish a React starter')).toBeVisible();
+ await page.getByLabel('Filter plans').selectOption('PLUS');
+ await expect(page.getByText('No published projects match your search.')).toBeVisible();
+ await page.getByRole('button',{name:'Reset filters'}).click();
+ await expect(page.locator('article.project-card')).toHaveCount(1);
+});

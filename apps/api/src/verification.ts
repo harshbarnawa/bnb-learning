@@ -1,5 +1,5 @@
 import {canAccess} from './subscriptions.ts';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 
 export class VerificationError extends Error {
@@ -78,6 +78,20 @@ export async function getProof(db:PrismaClient,enrollmentId:string){
 export function potentialCredits(difficulty:string,eligible:boolean,accessTier='FREE'){
  return !eligible?0:accessTier!=='FREE'||difficulty==='ADVANCED'?5:difficulty==='INTERMEDIATE'?2:1;
 }
+// Both verification paths hold the enrollment proof lock before checking remaining work.
+export async function projectAward(tx:Prisma.TransactionClient, enrollment:{id:string;userId:string;versionId:string;version:{difficulty:string;accessTier:string}}, taskId:string) {
+ const {id:enrollmentId,userId,versionId,version}=enrollment;
+ const phases=await tx.phase.findMany({where:{versionId},select:{tasks:{select:{id:true,eligible:true,completions:{where:{enrollmentId},select:{credits:true}}}}}});
+ if(!phases.length||phases.some(p=>!p.tasks.length))return 0;
+ const tasks=phases.flatMap(p=>p.tasks);
+ if(tasks.some(t=>t.id!==taskId&&!t.completions.length))return 0;
+ // Count legacy task awards towards the cap without clawing back spent balances.
+ const previous=tasks.reduce((sum,t)=>sum+(t.completions[0]?.credits??0),0);
+ const delta=potentialCredits(version.difficulty,tasks.some(t=>t.eligible),version.accessTier)-previous;
+ if(delta<=0)return 0;
+ await tx.creditEvent.create({data:{userId,sourceKey:'project:'+enrollmentId,delta}});
+ return delta;
+}
 // A proof row lock serializes concurrent submissions. Both completion and credits commit together.
 export async function recordCompletion(db:PrismaClient,userId:string,enrollmentId:string,taskId:string,token:string,evidence:Evidence){
  return db.$transaction(async tx=>{
@@ -89,9 +103,8 @@ export async function recordCompletion(db:PrismaClient,userId:string,enrollmentI
   if(locked.count!==1)throw new VerificationError(409,'REPOSITORY_LOCKED','This project is already linked to a different repository.');
   const existing=await tx.taskCompletion.findUnique({where:{enrollmentId_taskId:{enrollmentId,taskId}}});
   if(existing)return {completion:existing,alreadyVerified:true};
-  const xp=task.eligible?task.xp:0,credits=potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier);
+  const xp=task.eligible?task.xp:0,credits=await projectAward(tx,enrollment,taskId);
   const completion=await tx.taskCompletion.create({data:{enrollmentId,taskId,repositoryId:evidence.repositoryId,commitSha:evidence.commitSha,xp,credits}});
-  if(credits)await tx.creditEvent.create({data:{userId,sourceKey:'verified-task:'+enrollmentId+':'+taskId,delta:credits}});
   return {completion,alreadyVerified:false};
  });
 }

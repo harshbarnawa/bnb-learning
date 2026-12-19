@@ -24,6 +24,13 @@ test('admin curriculum publication is protected, validated, atomic and version p
   await db.user.update({where:{username:admin.username},data:{role:'ADMIN'}});
   const ac=admin.cookie,sc=student.cookie,bc=second.cookie;
   assert.equal((await call('/admin/overview','GET',undefined,ac)).r.status,200);
+  const lookup='/admin/students?q='+student.username;
+  assert.equal((await call(lookup,'GET',undefined,sc)).r.status,403);
+  const [match]=(await call(lookup,'GET',undefined,ac)).data;
+  assert.equal(match.username,student.username);
+  assert.equal('passwordHash' in match,false);
+  const revoke='/admin/students/'+match.id+'/sign-out';
+  assert.equal((await call(revoke,'POST',{},sc)).r.status,403);
   const m=await call('/admin/modules','POST',{title:'CMS test module',slug:'cms-module-'+suffix},ac);
   assert.equal(m.r.status,201);
   const slug='cms-project-'+suffix;
@@ -59,6 +66,9 @@ test('admin curriculum publication is protected, validated, atomic and version p
   const proof=await call(taskPath+'/proof','POST',undefined,sc);assert.equal(proof.r.status,200);
   const user=await db.user.findUnique({where:{username:student.username}});
   const result=await recordCompletion(db,user.id,first.data.id,taskId,proof.data.token,{repositoryId:'cms-'+suffix,repositoryFullName:'fixture/cms-'+suffix,commitSha:'d'.repeat(40)});
+  const duplicate=await recordCompletion(db,user.id,first.data.id,taskId,proof.data.token,{repositoryId:'cms-'+suffix,repositoryFullName:'fixture/cms-'+suffix,commitSha:'d'.repeat(40)});
+  assert.equal(duplicate.alreadyVerified,true);
+  assert.equal(await db.creditEvent.count({where:{userId:user.id,sourceKey:'project:'+first.data.id}}),1);
   assert.equal(result.completion.xp,40);assert.equal(result.completion.credits,1);
   assert.equal((await call(path,'PUT',{...payload,revision:4},ac)).r.status,409);
   const clone=await call('/admin/projects/'+p.data.project.id+'/drafts','POST',undefined,ac);assert.equal(clone.r.status,201);
@@ -74,5 +84,7 @@ test('admin curriculum publication is protected, validated, atomic and version p
   const pinned=await call('/enrollments/'+first.data.id,'GET',undefined,sc);
   assert.equal(pinned.data.version.number,1);assert.equal(pinned.data.version.phases[0].tasks[0].id,taskId);assert.equal(pinned.data.version.phases[0].tasks[0].verified,true);
   assert.ok((await list()).data.some(x=>x.slug===slug&&x.latestVersion.number===2));
+  assert.equal((await call(revoke,'POST',{},ac)).data.revoked,1);
+  assert.equal((await call('/auth/me','GET',undefined,sc)).r.status,401);
  }finally{await db.$disconnect()}
 });

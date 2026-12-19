@@ -145,8 +145,14 @@ app.post('/api/v1/subscriptions/payments/:id/refresh',paymentLimit,async(req,res
  return res.json({data:await refreshCheckout(db,user.id,req.params.id)});
 });
 app.get('/api/v1/projects',async(_req,res)=>{
- const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,_count:{select:{tasks:true}}}}}}}});
- return res.json({data:projects});
+ const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,tasks:{select:{checker:true}}}}}}}});
+ const data=projects.map(({latestVersion,...project})=>{
+  if(!latestVersion)return {...project,latestVersion:null};
+  const phases=latestVersion.phases.map(({tasks,...phase})=>({...phase,_count:{tasks:tasks.length}}));
+  const fullyVerifiable=phases.length>0&&latestVersion.phases.every(p=>p.tasks.length>0&&p.tasks.every(t=>hasStaticChecker(t.checker)||(hasRuntimeChecker(t.checker)&&runtimeEnabled())));
+  return {...project,latestVersion:{...latestVersion,phases,fullyVerifiable}};
+ });
+ return res.json({data});
 });
 app.post('/api/v1/projects/:slug/enroll',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -261,6 +267,19 @@ app.use('/api/v1/admin',async(req,res,next)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  if(user.role!=='ADMIN')return fail(res,403,'ADMIN_REQUIRED','Administrator access required.');
  res.locals.adminId=user.id;next();
+});
+app.get('/api/v1/admin/students',async(req,res)=>{
+ const term=typeof req.query.q==='string'?req.query.q.trim().slice(0,64):'';
+ const students=await db.user.findMany({
+  where:{role:'STUDENT',OR:[{username:{contains:term,mode:'insensitive'}},{name:{contains:term,mode:'insensitive'}}]},
+  orderBy:[{createdAt:'desc'},{id:'asc'}],take:30,
+  select:{id:true,name:true,username:true,_count:{select:{enrollments:true,sessions:{where:{expiresAt:{gt:new Date()}}}}}}
+ });
+ return res.json({data:students});
+});
+app.post('/api/v1/admin/students/:id/sign-out',async(req,res)=>{
+ const result=await db.session.deleteMany({where:{userId:req.params.id,user:{role:'STUDENT'}}});
+ return res.json({data:{revoked:result.count}});
 });
 app.get('/api/v1/admin/overview',async(_req,res)=>res.json({data:await overview(db)}));
 app.get('/api/v1/admin/modules',async(_req,res)=>res.json({data:await listModules(db)}));

@@ -76,9 +76,29 @@ function Fulfillment(){
  async function transition(status:string){if(!selected||!window.confirm('Change this redemption to '+status+'?'))return;setBusy(true);setError('');try{await api('/admin/redemptions/'+selected.id,'PATCH',{status,reference:status==='FULFILLED'?reference:null});setSelected(null);await refresh()}catch(e){setError(message(e))}finally{setBusy(false)}}
  return <section className="panel"><div className="admin-row"><h2>Redemption requests</h2><button onClick={()=>void refresh()}>Refresh</button></div><ErrorLine error={error}/>{loading?<p>Loading…</p>:!rows.length?<p>No redemption requests yet.</p>:rows.map(r=><div className="admin-version" key={r.id}><div><strong>{r.rewardTitle}</strong><p className="small">@{r.user.username} · {r.creditCost} credits · {r.status}</p></div><button disabled={busy} onClick={()=>void inspect(r.id)}>Details</button></div>)}{selected&&<div className="admin-phase admin-fields"><div className="admin-row"><h3>{selected.rewardTitle} · {selected.status}</h3><button disabled={busy} onClick={()=>setSelected(null)}>Close details</button></div><p>Recipient: {selected.recipient||'—'}</p><p>Address: {selected.deliveryAddress||'—'}</p><p>Phone: {selected.deliveryPhone||'—'}</p>{selected.status==='PROCESSING'&&<label>Fulfillment reference<input value={reference} onChange={e=>setReference(e.target.value)}/></label>}<div className="admin-actions">{selected.status==='REQUESTED'&&<button disabled={busy} className="primary" onClick={()=>void transition('PROCESSING')}>Start processing</button>}{selected.status==='PROCESSING'&&<button disabled={busy||!reference.trim()} className="primary" onClick={()=>void transition('FULFILLED')}>Mark fulfilled</button>}{['REQUESTED','PROCESSING'].includes(selected.status)&&<button disabled={busy} onClick={()=>void transition('CANCELLED')}>Cancel & refund</button>}</div>{selected.reference&&<p>Reference: {selected.reference}</p>}</div>}</section>
 }
+type Student={id:string;name:string;username:string;_count:{enrollments:number;sessions:number}};
+function Students(){
+ const [query,setQuery]=useState(''),[rows,setRows]=useState<Student[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(true);
+ async function load(term:string,id?:string){
+  setBusy(true);setError('');
+  try{
+   if(id)await api('/admin/students/'+id+'/sign-out','POST');
+   setRows(await api<Student[]>('/admin/students?q='+encodeURIComponent(term.trim())));
+  }catch(e){setError(message(e))}finally{setBusy(false)}
+ }
+ useEffect(()=>{void load('')},[]);
+ return <section className="panel"><h2>Students</h2><p>Showing up to 30 newest matches.</p>
+ <form className="inline-form" onSubmit={e=>{e.preventDefault();if(!busy)void load(query)}}>
+ <input aria-label="Find students" placeholder="Name or username" value={query} maxLength={64} onChange={e=>setQuery(e.target.value)}/>
+ <button disabled={busy}>Find</button></form><ErrorLine error={error}/>
+ {busy?<p role="status">Loading students…</p>:rows.length===0&&!error?<p>No matching students.</p>:rows.map(s=><div key={s.id} className="task-row student-row">
+ <div><strong>{s.name} @{s.username}</strong><p>{s._count.enrollments} projects · {s._count.sessions} active sessions</p></div>
+ <button disabled={!s._count.sessions} onClick={()=>{if(window.confirm('Sign @'+s.username+' out on all devices?'))void load(query,s.id)}}>End sessions</button>
+ </div>)}</section>
+}
 export function AdminDashboard(){
  const [tab,setTab]=useState('Overview'),[overview,setOverview]=useState<Overview|null>(null),[error,setError]=useState('');
  function refresh(){setError('');api<Overview>('/admin/overview').then(setOverview).catch(e=>setError(message(e)))}
  useEffect(()=>{if(tab==='Overview')refresh()},[tab]);
- return <div className="admin-page"><div className="page-heading"><h1>Admin dashboard</h1><p>Manage learning content, publication and rewards.</p></div><div className="admin-tabs" aria-label="Admin sections">{['Overview','Curriculum','Rewards','Fulfillment'].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{t}</button>)}</div>{tab==='Overview'&&<><ErrorLine error={error}/>{overview?<div className="admin-metrics">{([['Students',overview.students],['Modules',overview.modules],['Projects',overview.projects],['Published projects',overview.published],['Draft curricula',overview.drafts],['Enrollments',overview.enrollments],['Pending redemptions',overview.pendingRedemptions]] as const).map(([label,value])=><article className="stat" key={label}><p>{label}</p><h2>{value}</h2></article>)}</div>:!error?<p>Loading overview…</p>:<button onClick={refresh}>Retry</button>}</>}{tab==='Curriculum'&&<Curriculum/>}{tab==='Rewards'&&<RewardAdmin/>}{tab==='Fulfillment'&&<Fulfillment/>}</div>
+ return <div className="admin-page"><div className="page-heading"><h1>Admin dashboard</h1><p>Manage learning content, publication and rewards.</p></div><div className="admin-tabs" aria-label="Admin sections">{['Overview','Curriculum','Students','Rewards','Fulfillment'].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{t}</button>)}</div>{tab==='Overview'&&<><ErrorLine error={error}/>{overview?<div className="admin-metrics">{([['Students',overview.students],['Modules',overview.modules],['Projects',overview.projects],['Published projects',overview.published],['Draft curricula',overview.drafts],['Enrollments',overview.enrollments],['Pending redemptions',overview.pendingRedemptions]] as const).map(([label,value])=><article className="stat" key={label}><p>{label}</p><h2>{value}</h2></article>)}</div>:!error?<p>Loading overview…</p>:<button onClick={refresh}>Retry</button>}</>}{tab==='Students'&&<Students/>}{tab==='Curriculum'&&<Curriculum/>}{tab==='Rewards'&&<RewardAdmin/>}{tab==='Fulfillment'&&<Fulfillment/>}</div>
 }

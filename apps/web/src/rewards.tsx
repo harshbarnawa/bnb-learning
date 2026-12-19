@@ -5,10 +5,10 @@ import {api} from './api';
 type Reward={id:string;slug:string;title:string;description:string;kind:'MERCHANDISE'|'SUBSCRIPTION';creditCost:number;stock:number;subscriptionPlan:string|null;subscriptionDays:number|null};
 type Status='REQUESTED'|'PROCESSING'|'FULFILLED'|'CANCELLED';
 type Redemption={id:string;rewardTitle:string;creditCost:number;status:Status;reference:string|null;createdAt:string;events:{id:string;status:Status;createdAt:string}[]};
-type CreditEvent={id:string;delta:number;kind:'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
+type CreditEvent={id:string;delta:number;kind:'PROJECT'|'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
 type Learner={id:string;name:string;phone:string|null};
 const statusLabel:Record<Status,string>={REQUESTED:'Requested',PROCESSING:'Processing',FULFILLED:'Fulfilled',CANCELLED:'Cancelled'};
-const eventLabel:Record<CreditEvent['kind'],string>={VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
+const eventLabel:Record<CreditEvent['kind'],string>={PROJECT:'Project completed',VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
 const date=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 
 export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:Learner|null;credits:number|null;onSignIn:()=>void;onBalanceChange:()=>void}){
@@ -71,6 +71,6 @@ export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:
    <details><summary>Request timeline</summary><ul>{order.events.map(event=><li key={event.id}>{statusLabel[event.status]} · {date(event.createdAt)}</li>)}</ul></details>
    {order.status==='REQUESTED'&&(cancelId===order.id?<div className="reward-actions"><button disabled={busy} onClick={()=>setCancelId('')}>Keep request</button><button className="primary" disabled={busy} onClick={()=>void cancel(order.id)}>Confirm cancellation</button></div>:<button disabled={busy} onClick={()=>{setCancelId(order.id);setFormError('')}}>Cancel request</button>)}
   </article>)}</div>}</section>
-  <section className="panel"><h2>Credit history</h2>{loading?<p>Loading credit history…</p>:error?<p>Credit history is unavailable.</p>:!ledger.length?<p>No credit activity yet. Verify a task to start earning.</p>:<div className="credit-ledger">{ledger.map(event=><div key={event.id} className="credit-ledger-row"><div><strong>{eventLabel[event.kind]}</strong><p className="small">{date(event.createdAt)}</p></div><strong className={event.delta>0?'credit-positive':'credit-negative'}>{event.delta>0?'+':''}{event.delta} credits</strong></div>)}</div>}{ledger.length===100&&<small>Showing the most recent 100 credit events.</small>}</section></>}
+  <section className="panel"><h2>Credit history</h2>{loading?<p>Loading credit history…</p>:error?<p>Credit history is unavailable.</p>:!ledger.length?<p>No credit activity yet. Complete a project to start earning.</p>:<div className="credit-ledger">{ledger.map(event=><div key={event.id} className="credit-ledger-row"><div><strong>{eventLabel[event.kind]}</strong><p className="small">{date(event.createdAt)}</p></div><strong className={event.delta>0?'credit-positive':'credit-negative'}>{event.delta>0?'+':''}{event.delta} credits</strong></div>)}</div>}{ledger.length===100&&<small>Showing the most recent 100 credit events.</small>}</section></>}
  </>;
 }

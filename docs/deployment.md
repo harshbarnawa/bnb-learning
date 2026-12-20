@@ -39,3 +39,7 @@ Local: configure packages/db/.env for your local database, run npm exec -w @bnb/
 - The API trusts one hosting proxy only when TRUST_PROXY_HOPS=1; verify proxy chain in deployment. Vercel adds browser security headers and production cookies use Secure/HttpOnly/SameSite=Lax with host scope.
 
 Automated tests do not prove external payment or sandbox behavior, nor do they guarantee a real hosted deployment. Do not use real student data or enable paid features until security, privacy, backups, and hosting suitability have been reviewed.
+
+
+## GitHub verification credentials
+Set GITHUB_VERIFIER_TOKEN in the Render service's private environment settings using a fine-grained GitHub token limited to read access for public repositories. Never commit the value. Rotate before expiry. Requests without a token depend on shared unauthenticated rate limits. Learners add their public enrollment proof once, push the default branch, and verify the latest immutable commit; manual SHA input is no longer necessary. Verify a real enrolled task before declaring hosted verification working.

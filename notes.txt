@@ -174,3 +174,9 @@ Phase 10 - Release readiness
 - Added project thumbnails, portfolio milestones, sandboxed function tests and JSX checks. Task completion and project credits are separate.
 - Added a moderated idea queue, credit history and a limited 30-day Plus reward. Review each idea before issuing credits.
 - Run migrations and seed, npm test, integration tests on disposable Postgres and Playwright. Never use a live learner account as a test fixture.
+
+
+2026-12-20 — Hosted learner dry run
+- Demo repository had the expected portfolio files; production returned a generic GitHub verifier unavailable error. Render environment audit found no GITHUB_VERIFIER_TOKEN. Configure a fine-grained public-read token privately in Render; missing credential is a plausible contributor, not a confirmed upstream status.
+- Added safe upstream error diagnostics and actionable messages. The learner can submit the repository URL once, push changes, then verify its actual latest default-branch commit automatically. Exact immutable commit, enrollment proof, public repo, checker, phase locks and XP rules remain mandatory. Legacy SHA submissions still supported.
+- Added regression tests for automatic latest-commit verification and denied/rate-limited GitHub responses. No production student data or demo repository changed.

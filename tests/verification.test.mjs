@@ -47,3 +47,14 @@ test('only implemented static starter tasks can complete; credit rules are share
  assert.equal(potentialCredits('BASIC',true,'PLUS'),5);
  assert.equal(potentialCredits('ADVANCED',false),0);
 });
+
+test('automatic verification pins the real latest commit and preserves fail-closed checks',async()=>{
+ const auto=parseSubmission({repositoryUrl:'https://github.com/learner/todo',useLatest:true});
+ assert.equal(auto.commitSha,null);
+ assert.deepEqual(await verifyGithubEvidence(auto,'proof-123',githubFixture()),{repositoryId:'12345',repositoryFullName:'learner/todo',commitSha:sha});
+ await assert.rejects(verifyGithubEvidence(auto,'proof-123',githubFixture({token:'wrong'})),{code:'CHECK_FAILED'});
+ await assert.rejects(verifyGithubEvidence(auto,'proof-123',githubFixture({privateRepo:true})),{code:'CHECK_FAILED'});
+ await assert.rejects(verifyGithubEvidence(auto,'proof-123',async()=>new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}})),{code:'VERIFIER_UNAVAILABLE',message:/request limit reached/});
+ await assert.rejects(verifyGithubEvidence(auto,'proof-123',async()=>new Response(null,{status:401})),{code:'VERIFIER_UNAVAILABLE',message:/denied/});
+ assert.throws(()=>parseSubmission({repositoryUrl:'https://github.com/learner/todo',useLatest:true,commitSha:'invalid'}),{code:'INVALID_EVIDENCE'});
+});

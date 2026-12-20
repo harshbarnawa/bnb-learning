@@ -32,6 +32,8 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await expect(page.getByRole('button',{name:'Generate repository proof'})).toBeVisible();
  await page.getByRole('button',{name:'Generate repository proof'}).click();
  await expect(page.getByLabel('Enrollment proof token')).toHaveValue(/^[a-f0-9]{48}$/);
+ await expect(page.getByLabel(/Latest full commit SHA/i)).toHaveCount(0);
+ await expect(page.getByText(/automatically checks the latest commit/i)).toBeVisible();
  await expect(page.getByRole('heading',{name:'Task verified'})).toHaveCount(0);
  await sidebar.getByRole('link',{name:'Premium Features'}).click();
  await expect(page.getByRole('link',{name:'Subscribe to unlock'}).first()).toBeVisible();

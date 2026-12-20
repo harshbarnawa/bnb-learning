@@ -8,20 +8,21 @@ export class VerificationError extends Error {
  readonly code:string;
  constructor(status:number,code:string,message:string){super(message);this.status=status;this.code=code}
 }
-export type Submission={owner:string;repo:string;commitSha:string};
+export type Submission={owner:string;repo:string;commitSha:string|null};
 type Evidence={repositoryId:string;repositoryFullName:string;commitSha:string};
 const invalid=(message:string)=>new VerificationError(400,'INVALID_EVIDENCE',message);
 const failed=(message:string)=>new VerificationError(422,'CHECK_FAILED',message);
-const unavailable=()=>new VerificationError(503,'VERIFIER_UNAVAILABLE','GitHub checks are temporarily unavailable. Retry later.');
+const unavailable=(message='GitHub checks are temporarily unavailable. Retry later.')=>new VerificationError(503,'VERIFIER_UNAVAILABLE',message);
 export function parseSubmission(body:unknown):Submission{
- if(!body||typeof body!=='object')throw invalid('Enter a public GitHub repository URL and the full commit SHA.');
- const {repositoryUrl,commitSha}=body as Record<string,unknown>;
- if(typeof repositoryUrl!=='string'||typeof commitSha!=='string'||! /^[a-f0-9]{40}$/i.test(commitSha))throw invalid('Enter a public GitHub repository URL and the 40-character commit SHA.');
+ if(!body||typeof body!=='object')throw invalid('Enter a public GitHub repository URL.');
+ const {repositoryUrl,commitSha,useLatest}=body as Record<string,unknown>;
+ const automatic=useLatest===true&&commitSha===undefined;
+ if(typeof repositoryUrl!=='string'||(!automatic&&(typeof commitSha!=='string'||! /^[a-f0-9]{40}$/i.test(commitSha))))throw invalid('Enter a public GitHub repository URL and, if specified, the 40-character commit SHA.');
  const match=/^https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,100})\/?$/i.exec(repositoryUrl.trim());
  if(!match)throw invalid('Use a GitHub repository URL such as https://github.com/owner/project.');
  const repo=match[2].replace(/\.git$/i,'');
  if(!repo||repo==='.'||repo==='..')throw invalid('Invalid repository name.');
- return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:commitSha.toLowerCase()};
+ return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:automatic?null:(commitSha as string).toLowerCase()};
 }
 // A published task explicitly selects a trusted, server-owned checker.
 export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP'||checker==='LAB_CHECK';}
@@ -30,11 +31,23 @@ type Obj=Record<string,unknown>;
 function object(value:unknown):Obj|null{return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Obj:null}
 async function readJson(path:string,signal:AbortSignal,fetcher:Fetcher):Promise<unknown|null>{
  let response:Response;
+ const credential=process.env.GITHUB_VERIFIER_TOKEN?.trim();
  try{
-  response=await fetcher('https://api.github.com'+path,{redirect:'error',signal,headers:{Accept:'application/vnd.github+json','User-Agent':'BNB-Learning-Verification','X-GitHub-Api-Version':'2022-11-28',...(process.env.GITHUB_VERIFIER_TOKEN?{Authorization:'Bearer '+process.env.GITHUB_VERIFIER_TOKEN}:{})}});
- }catch{throw unavailable()}
+  response=await fetcher('https://api.github.com'+path,{redirect:'error',signal,headers:{Accept:'application/vnd.github+json','User-Agent':'BNB-Learning-Verification','X-GitHub-Api-Version':'2022-11-28',...(credential?{Authorization:'Bearer '+credential}:{})}});
+ }catch{
+  console.warn('GitHub verifier request failed',signal.aborted?'timeout':'network or redirect error');
+  throw unavailable(signal.aborted?'GitHub took too long to respond. Please try again.':'Could not connect to GitHub. Please retry shortly.');
+ }
  if(response.status===404){await response.body?.cancel();return null}
- if(!response.ok){await response.body?.cancel();throw unavailable()}
+ if(!response.ok){
+  const limited=response.status===429||(response.status===403&&(response.headers.get('x-ratelimit-remaining')==='0'||response.headers.has('retry-after')));
+  console.warn('GitHub verifier upstream HTTP',response.status,'rateLimited='+limited,'credentialConfigured='+Boolean(credential));
+  await response.body?.cancel();
+  if(limited)throw unavailable('GitHub API request limit reached. Please wait before retrying; your code does not need to change.');
+  if(response.status===401||response.status===403)throw unavailable('GitHub denied the verification service access. Please contact BNB Learning support; your code does not need to change.');
+  if(response.status===409)throw failed('Push at least one commit to your repository default branch.');
+  throw unavailable();
+ }
  // Read a bounded response even if the upstream does not send Content-Length.
  const reader=response.body?.getReader();if(!reader)throw unavailable();
  const chunks:Uint8Array[]=[];let size=0;
@@ -58,9 +71,11 @@ export async function verifyGithubEvidence(submission:Submission,token:string,fe
  const metadata=object(await readJson(base,signal,fetcher));
  if(!metadata||metadata.private!==false||!Number.isSafeInteger(metadata.id)||Number(metadata.id)<=0||typeof metadata.full_name!=='string'||metadata.full_name.toLowerCase()!==submission.owner+'/'+submission.repo||typeof metadata.default_branch!=='string')throw failed('Repository must be public and accessible at the supplied URL.');
  const head=object(await readJson(base+'/commits/'+encodeURIComponent(metadata.default_branch),signal,fetcher));
- if(!head||head.sha!==submission.commitSha)throw failed('Push your work to the default branch and submit its latest full commit SHA.');
+ if(!head||typeof head.sha!=='string'||! /^[a-f0-9]{40}$/i.test(head.sha))throw failed('Push your work to the repository default branch.');
+ const commitSha=head.sha.toLowerCase();
+ if(submission.commitSha!==null&&commitSha!==submission.commitSha)throw failed('Push your work to the default branch and submit its latest full commit SHA.');
  if(lab){
-  const get=(path:string)=>file(base,path,submission.commitSha,signal,fetcher);
+  const get=(path:string)=>file(base,path,commitSha,signal,fetcher);
   if((await get('.bnb-verification'))?.trim()!==token)throw failed('Push the exact proof in .bnb-verification at the repository root.');
   let reason:string|null;
   if(lab.slug==='portfolio'){
@@ -73,21 +88,21 @@ export async function verifyGithubEvidence(submission:Submission,token:string,fe
    reason=await codeCheck(lab.slug,lab.key,source,app??'');
   }
   if(reason)throw failed(reason);
-  return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha:submission.commitSha};
+  return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha};
  }
  const [proof,pkg,html]=await Promise.all([
-  file(base,'.bnb-verification',submission.commitSha,signal,fetcher),
-  file(base,'package.json',submission.commitSha,signal,fetcher),
-  file(base,'index.html',submission.commitSha,signal,fetcher)
+  file(base,'.bnb-verification',commitSha,signal,fetcher),
+  file(base,'package.json',commitSha,signal,fetcher),
+  file(base,'index.html',commitSha,signal,fetcher)
  ]);
  if(proof?.trim()!==token)throw failed('Add the exact enrollment proof to .bnb-verification and push it with your project.');
  if(!pkg||!html?.trim())throw failed('Commit package.json and index.html at the project root.');
  let manifest:Obj|null;try{manifest=object(JSON.parse(pkg));}catch{throw failed('package.json must contain valid JSON.')}
  const deps=object(manifest?.dependencies),devDeps=object(manifest?.devDependencies),scripts=object(manifest?.scripts);
  if(typeof deps?.react!=='string'||!deps.react.trim()||typeof deps?.['react-dom']!=='string'||!deps['react-dom'].trim()||typeof (devDeps?.vite??deps?.vite)!=='string'||typeof scripts?.dev!=='string'||!/^vite(?:\s|$)/.test(scripts.dev))throw failed('Use a Vite React starter with React, React DOM, Vite and a dev script.');
- const app=await file(base,'src/App.jsx',submission.commitSha,signal,fetcher)??await file(base,'src/App.tsx',submission.commitSha,signal,fetcher);
+ const app=await file(base,'src/App.jsx',commitSha,signal,fetcher)??await file(base,'src/App.tsx',commitSha,signal,fetcher);
  if(!app?.trim())throw failed('Commit a non-empty src/App.jsx or src/App.tsx.');
- return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha:submission.commitSha};
+ return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha};
 }
 export async function getProof(db:PrismaClient,enrollmentId:string){
  return db.repositoryProof.upsert({where:{enrollmentId},create:{enrollmentId,token:randomBytes(24).toString('hex')},update:{},select:{token:true,repositoryFullName:true}});

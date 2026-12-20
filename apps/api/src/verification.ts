@@ -32,8 +32,11 @@ function object(value:unknown):Obj|null{return value!==null&&typeof value==='obj
 async function readJson(path:string,signal:AbortSignal,fetcher:Fetcher):Promise<unknown|null>{
  let response:Response;
  const credential=process.env.GITHUB_VERIFIER_TOKEN?.trim();
+ const clientId=process.env.GITHUB_CLIENT_ID?.trim(),clientSecret=process.env.GITHUB_CLIENT_SECRET?.trim();
+ // GitHub documents server-side OAuth app credentials for authenticated public-data reads.
+ const authorization=credential?'Bearer '+credential:clientId&&clientSecret?'Basic '+Buffer.from(clientId+':'+clientSecret).toString('base64'):null;
  try{
-  response=await fetcher('https://api.github.com'+path,{redirect:'error',signal,headers:{Accept:'application/vnd.github+json','User-Agent':'BNB-Learning-Verification','X-GitHub-Api-Version':'2022-11-28',...(credential?{Authorization:'Bearer '+credential}:{})}});
+  response=await fetcher('https://api.github.com'+path,{redirect:'error',signal,headers:{Accept:'application/vnd.github+json','User-Agent':'BNB-Learning-Verification','X-GitHub-Api-Version':'2022-11-28',...(authorization?{Authorization:authorization}:{})}});
  }catch{
   console.warn('GitHub verifier request failed',signal.aborted?'timeout':'network or redirect error');
   throw unavailable(signal.aborted?'GitHub took too long to respond. Please try again.':'Could not connect to GitHub. Please retry shortly.');
@@ -41,7 +44,7 @@ async function readJson(path:string,signal:AbortSignal,fetcher:Fetcher):Promise<
  if(response.status===404){await response.body?.cancel();return null}
  if(!response.ok){
   const limited=response.status===429||(response.status===403&&(response.headers.get('x-ratelimit-remaining')==='0'||response.headers.has('retry-after')));
-  console.warn('GitHub verifier upstream HTTP',response.status,'rateLimited='+limited,'credentialConfigured='+Boolean(credential));
+  console.warn('GitHub verifier upstream HTTP',response.status,'rateLimited='+limited,'credentialConfigured='+Boolean(authorization));
   await response.body?.cancel();
   if(limited)throw unavailable('GitHub API request limit reached. Please wait before retrying; your code does not need to change.');
   if(response.status===401||response.status===403)throw unavailable('GitHub denied the verification service access. Please contact BNB Learning support; your code does not need to change.');

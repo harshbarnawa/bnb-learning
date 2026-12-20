@@ -58,3 +58,24 @@ test('automatic verification pins the real latest commit and preserves fail-clos
  await assert.rejects(verifyGithubEvidence(auto,'proof-123',async()=>new Response(null,{status:401})),{code:'VERIFIER_UNAVAILABLE',message:/denied/});
  assert.throws(()=>parseSubmission({repositoryUrl:'https://github.com/learner/todo',useLatest:true,commitSha:'invalid'}),{code:'INVALID_EVIDENCE'});
 });
+
+test('public GitHub verification uses server credentials without exposing them', async()=>{
+ const keys=['GITHUB_VERIFIER_TOKEN','GITHUB_CLIENT_ID','GITHUB_CLIENT_SECRET'];
+ const before=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+ try{
+  delete process.env.GITHUB_VERIFIER_TOKEN;
+  process.env.GITHUB_CLIENT_ID='fake-id';process.env.GITHUB_CLIENT_SECRET='fake-secret';
+  const fake=githubFixture();
+  await verifyGithubEvidence(submission,'proof-123',async(url,options)=>{
+   assert.equal(options.headers.Authorization,'Basic '+Buffer.from('fake-id:fake-secret').toString('base64'));
+   return fake(url,options);
+  });
+  process.env.GITHUB_VERIFIER_TOKEN='fake-read-only-token';
+  await verifyGithubEvidence(submission,'proof-123',async(url,options)=>{
+   assert.equal(options.headers.Authorization,'Bearer fake-read-only-token');
+   return fake(url,options);
+  });
+ }finally{
+  for(const key of keys)if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];
+ }
+});

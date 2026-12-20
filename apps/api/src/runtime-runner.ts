@@ -21,6 +21,7 @@ export function sandboxConfigured(){
 export async function createRunnerBox(evidence:RuntimeEvidence):Promise<RunnerBox>{
  if(!sandboxConfigured())throw new Error('Sandbox credentials not configured.');
  const input=parseSubmission({repositoryUrl:'https://github.com/'+evidence.repositoryFullName,commitSha:evidence.commitSha});
+ if(input.commitSha===null)throw new Error('Runtime verification requires an exact commit SHA.');
  const sandbox=await Sandbox.create({
   token:process.env.BNB_SANDBOX_TOKEN!,teamId:process.env.BNB_SANDBOX_TEAM_ID!,projectId:process.env.BNB_SANDBOX_PROJECT_ID!,
   source:{type:'git',url:'https://github.com/'+input.owner+'/'+input.repo+'.git',revision:input.commitSha,depth:1},
@@ -63,6 +64,7 @@ export async function runViteRuntime(evidence:RuntimeEvidence,factory:Factory=cr
  try{
   // The factory is trusted infrastructure, never a student URL or command.
   const input=parseSubmission({repositoryUrl:'https://github.com/'+evidence.repositoryFullName,commitSha:evidence.commitSha});
+ if(input.commitSha===null)throw new Error('Runtime verification requires an exact commit SHA.');
   box=await factory({repositoryFullName:input.owner+'/'+input.repo,commitSha:input.commitSha});
   const command=(cmd:string,args:string[],timeoutMs:number,detached=false)=>box!.run({cmd,args,cwd,timeoutMs,detached,env:{CI:'true'}});
   const revision=await command('git',['rev-parse','HEAD'],5000);

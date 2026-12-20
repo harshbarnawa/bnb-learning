@@ -1,0 +1,42 @@
+{
+  "module": { "slug": "mern", "title": "MERN Stack" },
+  "slug": "habit-counter",
+  "title": "Daily Habit Counter",
+  "difficulty": "BASIC",
+  "accessTier": "FREE",
+  "phases": [
+    {
+      "title": "Set up your app",
+      "tasks": [{
+        "logicalKey": "setup",
+        "title": "Create a Vite React starter",
+        "instructions": "Run npm create vite@latest . -- --template react, then npm install and npm run dev. Push package.json, index.html, src/App.jsx and your .bnb-verification proof to a new public GitHub repository.",
+        "checker": "GITHUB_REACT_SETUP",
+        "eligible": true,
+        "xp": 20
+      }]
+    },
+    {
+      "title": "Track habits",
+      "tasks": [{
+        "logicalKey": "react-starter-logic-1",
+        "title": "Count daily repetitions",
+        "instructions": "In src/logic.js export function nextCount(count, change). Add change to count and keep the result between 0 and 10. For example nextCount(9, 2) returns 10. Push the change.",
+        "checker": "LAB_CHECK",
+        "eligible": true,
+        "xp": 30
+      }]
+    },
+    {
+      "title": "Show progress",
+      "tasks": [{
+        "logicalKey": "react-starter-interface",
+        "title": "Connect the buttons",
+        "instructions": "In src/App.jsx import nextCount from ./logic.js as a named import. Use useState to store the count. Add a button with onClick that calls nextCount and display the result in an output element. Try adding an eleventh repetition.",
+        "checker": "LAB_CHECK",
+        "eligible": true,
+        "xp": 50
+      }]
+    }
+  ]
+}

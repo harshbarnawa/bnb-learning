@@ -1,0 +1,40 @@
+.wallet-nav,.wallet-balance,.bnb-coin,.wallet-pop>div,.wallet-pop li,.daily-strip,.daily-form label,.import-row {
+  display:flex;align-items:center;gap:10px;
+}
+.wallet-nav {position:relative;flex:none}
+.wallet-balance {gap:5px;font-weight:700;color:#6d4806;background:#fff9e6;border:1px solid #f3df9d;padding:6px 11px 6px 7px;border-radius:24px;font-size:14px}
+.bnb-coin {width:24px;height:24px;background:#ffcf3f;border:1px solid #e7a711;box-shadow:inset 0 0 0 2px #ffe582;color:#885306;border-radius:50%;justify-content:center;flex:none}
+.wallet-bell,.wallet-pop button {display:grid;place-items:center;position:relative;padding:8px;border:0;background:transparent}
+.wallet-bell i {position:absolute;right:6px;top:4px;width:10px;height:10px;border-radius:50%;background:#12986b;border:2px solid white}
+.wallet-pop {position:absolute;top:calc(100% + 10px);right:0;background:white;border:1px solid #dae5df;border-radius:14px;width:min(345px,94vw);padding:12px 18px 16px;box-shadow:0 14px 42px #103c2826;z-index:12}
+.wallet-pop>div,.import-row {justify-content:space-between}
+.wallet-pop ul {padding:0;margin:6px 0 12px;max-height:min(50vh,360px);overflow:auto}
+.wallet-pop li {padding:12px 0;border-top:1px solid #edf2ef;font-size:14px;font-weight:600}
+.wallet-pop b {margin-left:auto;color:#08784d}
+.wallet-pop small,.daily-strip small {display:block;font-weight:400;color:#53695f;margin-top:4px}
+.daily-strip {border:1px solid #cde8dd;background:#f2fbf7;color:#105a43;border-radius:14px;padding:16px 20px;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.daily-strip>div {margin-right:auto}
+.daily-strip button,.daily-strip a {font-size:14px;padding:10px 14px}
+.daily-strip button:disabled {color:#166446;opacity:1;background:#e1f3eb;cursor:default}
+.daily-page {max-width:820px;margin:auto}
+.daily-form fieldset {border:none;margin:0 0 22px;padding:0;min-width:0}
+.daily-form legend {font-size:16px;font-weight:650;margin-bottom:8px;overflow-wrap:anywhere}
+.daily-form label {cursor:pointer;border:1px solid #dde5e1;border-radius:9px;padding:12px;margin:6px 0;font-weight:500;font-size:14px;overflow-wrap:anywhere}
+.daily-form label:has(:checked) {background:#effbf5;border-color:#10a775;color:#085f43}
+.daily-form input[type=radio] {margin:0;width:16px;height:16px;flex:none;accent-color:#09875b}
+.quiz-win svg {color:#099263}
+.quiz-win li {margin:12px 0}
+.import-row {flex-wrap:wrap}
+.import-row input {max-width:100%}
+@media(max-width:900px){
+  .topbar .account-chip span:not(.initials),.coin-unit {display:none}
+  .wallet-nav {margin-left:auto;gap:4px}
+  .wallet-pop {position:fixed;right:3vw;top:66px}
+  .topbar .search {min-width:0}
+}
+@media(max-width:560px){
+  .topbar:has(.wallet-nav) .brand>span {display:none}
+  .daily-strip {padding:14px;gap:8px}
+  .daily-strip button,.daily-strip a {flex:1;white-space:nowrap;text-align:center;padding:10px 8px}
+  .daily-strip>div {flex:1 0 65%}
+}

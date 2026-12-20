@@ -18,6 +18,9 @@ export async function membership(db:Db,userId:string,now=new Date()){
 }
 export async function canAccess(db:Db,userId:string,required:Plan,now=new Date()){
  if(required==='FREE')return true;
+ // Testing access follows the current role, without creating or extending a paid grant.
+ const actor=await db.user.findUnique({where:{id:userId},select:{role:true}});
+ if(actor?.role==='ADMIN')return true;
  return allowsPlan((await membership(db,userId,now)).plan,required);
 }
 // Call inside a serializable transaction, alongside the debit or confirmed payment.

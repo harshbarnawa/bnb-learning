@@ -1,3 +1,4 @@
+import {resolveLab} from './lab-template.ts';
 import type {PrismaClient,Prisma,Difficulty,Plan,TaskChecker} from '@prisma/client';
 import {runtimeEnabled} from './runtime-queue.ts';
 
@@ -57,8 +58,10 @@ export function validateDraft(draft:Draft,runtimeReady:boolean,slug=''){
  }
  const setups=tasks.filter(x=>x.t.checker==='GITHUB_REACT_SETUP'),runtimes=tasks.filter(x=>x.t.checker==='VITE_RUNTIME');
  if(tasks.some(x=>x.t.checker==='LAB_CHECK')){
- const lab=labs.find(l=>l.slug===slug);
- const expected=slug==='portfolio'?portfolio.map((_,i)=>'portfolio-'+(i+1)):lab?['setup',...lab.features.map((_,i)=>'logic-'+(i+1)),'interface']:[];
+ const template=resolveLab(slug,tasks.find(x=>x.t.checker==='LAB_CHECK')!.t.logicalKey).slug;
+ const lab=labs.find(l=>l.slug===template);
+ const keys=template==='portfolio'?portfolio.map((_,i)=>'portfolio-'+(i+1)):lab?['setup',...lab.features.map((_,i)=>'logic-'+(i+1)),'interface']:[];
+ const expected=keys.map(key=>template===slug||key==='setup'?key:template+'-'+key);
  if(expected.length!==tasks.length||tasks.some(({t},i)=>t.logicalKey!==expected[i]||t.checker!==(expected[i]==='setup'?'GITHUB_REACT_SETUP':'LAB_CHECK')))blockers.push('Built-in labs must retain their original task keys, order and checks.');
  }else if(setups.length!==1||tasks[0]?.t.checker!=='GITHUB_REACT_SETUP')blockers.push('Use exactly one GitHub React setup checker as the first task.');
  if(runtimes.length>1)blockers.push('Only one Vite runtime checker is supported per project version.');
@@ -142,5 +145,45 @@ export async function publishDraft(db:PrismaClient,id:string,actorId:string,body
   // One transaction makes the complete new roadmap visible in the public catalog.
   await tx.project.update({where:{id:draft.projectId},data:{latestVersionId:draft.id}});
  });
+ return readVersion(db,id);
+}
+
+// Import uses the editor's limits and the same publication checks. Never evaluate
+// code from an upload. Reusable LAB_CHECK keys select an existing server lab.
+export function parseImport(body:unknown){
+ const data=object(body);
+ const module=object(data.module);
+ const projectSlug=slug(data.slug,'Project slug');
+ const draft=parseDraft({...data,revision:1});
+ const validation=validateDraft(draft,runtimeEnabled(),projectSlug);
+ if(!draft.phases.length||draft.phases.some(p=>!p.title||!p.tasks.length||p.tasks.some(t=>!t.title||t.instructions.length<10)))
+  throw problem(400,'INVALID_CURRICULUM','Include a title for every phase and at least one named task with instructions of 10 or more characters.');
+ return {
+  module:{slug:slug(module.slug,'Module slug'),title:str(module.title,2,100,'Module title')},
+  project:{slug:projectSlug,title:str(data.title,2,120,'Project title')},draft,validation
+ };
+}
+export async function importProject(db:PrismaClient,actorId:string,body:unknown){
+ const input=object(body);
+ const {module,project,draft,validation}=parseImport(input.project);
+ const publish=input.action==='publish';
+ if(input.action==='preview'){
+  if(await db.project.findUnique({where:{slug:project.slug}}))throw problem(409,'SLUG_EXISTS','This project slug already exists. Choose a new slug.');
+  return {title:project.title,slug:project.slug,accessTier:draft.accessTier,validation};
+ }
+ if(!publish&&input.action!=='draft')throw problem(400,'INVALID_ACTION','Choose preview, draft or publish.');
+ if(publish&&!validation.valid)throw problem(400,'INVALID_CURRICULUM',validation.blockers.join(' '));
+ const id=await db.$transaction(async tx=>{
+  await adminRole(tx,actorId);
+  const target=await tx.learningModule.upsert({where:{slug:module.slug},create:module,update:{}});
+  const created=await tx.project.create({data:{...project,moduleId:target.id}});
+  const version=await tx.projectVersion.create({data:{
+   projectId:created.id,number:1,difficulty:draft.difficulty,accessTier:draft.accessTier,
+   phases:{create:versionData(draft.phases)},
+   ...(publish?{state:'PUBLISHED' as const,publishedAt:new Date(),publishedById:actorId}:{})
+  }});
+  if(publish)await tx.project.update({where:{id:created.id},data:{latestVersionId:version.id}});
+  return version.id;
+ },{timeout:15000});
  return readVersion(db,id);
 }

@@ -5,10 +5,10 @@ import {api} from './api';
 type Reward={id:string;slug:string;title:string;description:string;kind:'MERCHANDISE'|'SUBSCRIPTION';creditCost:number;stock:number;subscriptionPlan:string|null;subscriptionDays:number|null};
 type Status='REQUESTED'|'PROCESSING'|'FULFILLED'|'CANCELLED';
 type Redemption={id:string;rewardTitle:string;creditCost:number;status:Status;reference:string|null;createdAt:string;events:{id:string;status:Status;createdAt:string}[]};
-type CreditEvent={id:string;delta:number;kind:'IDEA'|'PROJECT'|'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
+export type CreditEvent={id:string;delta:number;kind:'CHECK_IN'|'QUIZ'|'IDEA'|'PROJECT'|'VERIFIED_TASK'|'REDEMPTION'|'REFUND'|'OTHER';createdAt:string};
 type Learner={id:string;name:string;phone:string|null};
 const statusLabel:Record<Status,string>={REQUESTED:'Requested',PROCESSING:'Processing',FULFILLED:'Fulfilled',CANCELLED:'Cancelled'};
-const eventLabel:Record<CreditEvent['kind'],string>={IDEA:'Idea selected',PROJECT:'Project completed',VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
+export const eventLabel:Record<CreditEvent['kind'],string>={CHECK_IN:'Daily check-in',QUIZ:'Daily quiz',IDEA:'Idea selected',PROJECT:'Project completed',VERIFIED_TASK:'Verified task',REDEMPTION:'Reward redemption',REFUND:'Redemption refund',OTHER:'Credit adjustment'};
 const date=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 
 export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:Learner|null;credits:number|null;onSignIn:()=>void;onBalanceChange:()=>void}){
@@ -22,7 +22,7 @@ export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:
   .catch(e=>{if(active)setError(e instanceof Error?e.message:'Could not load rewards.')})
   .finally(()=>{if(active)setLoading(false)});
   return()=>{active=false};
- },[userId,revision]);
+ },[userId,revision,credits]);
  useEffect(()=>{setSelected(null);setCancelId('');setHistory([]);setLedger([]);setMessage('');setFormError('')},[userId]);
  function start(reward:Reward){
   if(!account){onSignIn();return}
@@ -47,9 +47,9 @@ export function RewardStore({account,credits,onSignIn,onBalanceChange}:{account:
  }
  return <>
   <section className="panel reward-store">
-   <div className="section-title"><div><h2>Rewards store</h2><p>Redeem earned credits for available rewards.</p></div><button onClick={()=>setRevision(n=>n+1)} disabled={loading||busy}>Refresh</button></div>
+   <div className="section-title"><div><h2>Rewards store</h2><p>Redeem earned credits for available rewards.</p></div><button onClick={reload} disabled={loading||busy}>Refresh</button></div>
    {message&&<p className="reward-feedback" role="status">{message}</p>}
-   {error?<div role="alert"><p>{error}</p><button onClick={()=>setRevision(n=>n+1)}>Retry</button></div>:loading?<p role="status">Loading rewards…</p>:!catalog.length?<div className="reward-empty"><h3>No rewards available yet</h3><p>Keep learning and saving credits. Merchandise and subscription rewards will appear once they are approved and published.</p></div>:<div className="reward-grid">{catalog.map(reward=>{
+   {error?<div role="alert"><p>{error}</p><button onClick={reload}>Retry</button></div>:loading?<p role="status">Loading rewards…</p>:!catalog.length?<div className="reward-empty"><h3>No rewards available yet</h3><p>Keep learning and saving credits. Merchandise and subscription rewards will appear once they are approved and published.</p></div>:<div className="reward-grid">{catalog.map(reward=>{
     const insufficient=credits!==null&&credits<reward.creditCost;
     return <article className="reward-card" key={reward.id}>
      <span className="reward-type">{reward.kind==='SUBSCRIPTION'?'Subscription · '+reward.subscriptionDays+' days':'Merchandise'}</span><h3>{reward.title}</h3><p>{reward.description}</p><div className="reward-price">{reward.creditCost.toLocaleString()} <small>credits</small></div><small>{reward.stock===0?'Out of stock':reward.stock+' available'}</small>

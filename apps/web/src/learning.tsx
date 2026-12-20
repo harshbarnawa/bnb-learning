@@ -53,7 +53,7 @@ function CompletionDialog({receipt,totalTasks,onDismiss}:{receipt:ProjectReceipt
   <button className="completion-close" type="button" aria-label="Close rewards popup" onClick={onDismiss}>×</button>
   <CompletionReceipt receipt={receipt} totalTasks={totalTasks} modal/>
   <p className="completion-badge-label">Badge unlocked: <strong>{receipt.badge.title}</strong></p>
-  <div className="completion-actions"><a className="primary" href="#rewards" onClick={onDismiss}>View XP &amp; Rewards</a><button type="button" onClick={onDismiss}>Continue</button></div>
+  <div className="completion-actions"><a className="primary" href="#redeem" onClick={onDismiss}>Redeem credits</a><button type="button" onClick={onDismiss}>Continue</button></div>
  </dialog>;
 }
 
@@ -85,7 +85,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
     if(!active)return;
     if(next.verificationStatus==='VERIFIED'){
      const updated=await api<Roadmap>(base);
-     if(active){setRoadmap(updated);setDetail(next);}
+     if(active){setRoadmap(updated);setDetail(next);window.dispatchEvent(new Event('bnb-credits'));}
     }else setDetail(next);
    }catch{/* A temporary network error must not turn a pending job into a failed result. */}
    finally{inFlight=false}
@@ -104,7 +104,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
   setCelebration(true);
  },[receiptKey]);
  function dismissCelebration(){if(receiptKey){try{localStorage.setItem(receiptKey,'seen')}catch{/* no storage */}}setCelebration(false);}
- function refreshVerified(){setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}
+ function refreshVerified(){window.dispatchEvent(new Event('bnb-credits'));setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}
  const accessibleTasks=roadmap?.version.phases.filter(p=>p.unlocked).flatMap(p=>p.tasks)??[];
  const index=tasks.findIndex(t=>t.id===selected),accessibleIndex=accessibleTasks.findIndex(t=>t.id===selected);
  const current=detail?.id===selected?detail:null;
@@ -112,7 +112,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
   <a href="#dashboard" className="text-link">← My projects</a>
   {roadmapError?<section className="panel" role="alert"><p>{roadmapError}</p>{roadmapError.toLowerCase().includes('subscription')&&<a className="primary" href="#subscriptions">Manage subscription →</a>}<button onClick={()=>setRoadmapRetry(n=>n+1)}>Retry</button></section>:!roadmap?<p role="status">Loading your project…</p>:<>
    <div className="page-heading learning-heading"><div className="completion-heading"><h1>{roadmap.project.title}</h1>{receipt&&<span className="completion-status" role="status">✓ Completed</span>}</div><p>{roadmap.version.phases.length} phases · {totalVerified}/{tasks.length} verified · Curriculum {roadmap.version.number}</p></div>
-   {receipt&&<><section className="completion-banner" aria-label="Project completion rewards"><CompletionReceipt receipt={receipt} totalTasks={tasks.length}/><div className="completion-actions"><a className="primary" href="#rewards">View rewards</a><button type="button" onClick={()=>setCelebration(true)}>View achievement</button></div></section>{celebration&&<CompletionDialog receipt={receipt} totalTasks={tasks.length} onDismiss={dismissCelebration}/>}</>}
+   {receipt&&<><section className="completion-banner" aria-label="Project completion rewards"><CompletionReceipt receipt={receipt} totalTasks={tasks.length}/><div className="completion-actions"><a className="primary" href="#redeem">View rewards</a><button type="button" onClick={()=>setCelebration(true)}>View achievement</button></div></section>{celebration&&<CompletionDialog receipt={receipt} totalTasks={tasks.length} onDismiss={dismissCelebration}/>}</>}
    {!tasks.length?<section className="panel"><p>This curriculum does not contain tasks yet.</p></section>:<div className="learning-layout">
     <aside className="learning-outline" aria-label="Project phases">
      <h2>Project roadmap</h2>

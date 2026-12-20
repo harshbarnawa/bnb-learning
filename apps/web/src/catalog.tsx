@@ -151,7 +151,7 @@ export function Catalog({
               <span>
                 {p.latestVersion.accessTier === 'FREE'
                   ? 'Free'
-                  : tierAllows(account ? (membership?.plan ?? 'FREE') : 'FREE', p.latestVersion.accessTier)
+                  : tierAllows(account?.role === 'ADMIN' ? 'PRO' : membership?.plan ?? 'FREE', p.latestVersion.accessTier)
                     ? p.latestVersion.accessTier + ' unlocked'
                     : 'Locked · ' + p.latestVersion.accessTier}
               </span>
@@ -177,7 +177,7 @@ export function Catalog({
               </ol>
             </details>
             <div className="card-bottom">
-              {tierAllows(account ? (membership?.plan ?? 'FREE') : 'FREE', p.latestVersion.accessTier) ? (
+              {tierAllows(account?.role === 'ADMIN' ? 'PRO' : membership?.plan ?? 'FREE', p.latestVersion.accessTier) ? (
                 <button className="primary" disabled={!!busy} onClick={() => void enroll(p.slug)}>
                   {busy === p.slug ? 'Starting…' : 'Start project'}
                 </button>

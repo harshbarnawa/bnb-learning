@@ -1,3 +1,6 @@
+import {importProject} from './cms.ts';
+import {resolveLab} from './lab-template.ts';
+import {wallet, publicQuiz, claimDaily} from './daily.ts';
 import {ideas,submitIdea,reviewIdea} from './ideas.ts';
 import {identity,sendAction} from './identity.ts';
 import express from 'express';
@@ -246,7 +249,7 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,re
  const submission=parseSubmission(req.body);
  const proof=await db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id}});
  if(!proof)return fail(res,409,'PROOF_REQUIRED','Generate your repository proof first.');
- const evidence=await verifyGithubEvidence(submission,proof.token,fetch,task.checker==='LAB_CHECK'?{slug:enrollment.project.slug,key:task.logicalKey}:undefined);
+ const evidence=await verifyGithubEvidence(submission,proof.token,fetch,task.checker==='LAB_CHECK'?resolveLab(enrollment.project.slug,task.logicalKey):undefined);
  if(runtime){const job=await queueRuntimeJob(db,user.id,enrollment.id,task.id,evidence);return res.status(202).json({data:{status:job.state,job}});}
  try{
   const result=await recordCompletion(db,user.id,enrollment.id,task.id,proof.token,evidence);
@@ -260,6 +263,21 @@ app.get('/api/v1/redemptions',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  return res.json({data:await listRedemptions(db,user.id)});
 });
+app.get('/api/v1/credits/wallet',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:await wallet(db,user.id)});
+});
+app.get('/api/v1/daily/quiz',async(req,res)=>{
+ const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+ return res.json({data:publicQuiz()});
+});
+const dailyLimit=rateLimit({windowMs:60000,limit:30,handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Wait a minute before trying again.')}});
+for(const kind of ['checkin','quiz'] as const){
+ app.post('/api/v1/daily/'+kind,dailyLimit,async(req,res)=>{
+  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
+  return res.json({data:await claimDaily(db,user.id,kind,req.body)});
+ });
+}
 app.get('/api/v1/credits/history',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  return res.json({data:await creditHistory(db,user.id)});
@@ -300,6 +318,15 @@ app.post('/api/v1/admin/modules',async(req,res)=>{
  catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'SLUG_EXISTS','This module slug already exists.');throw e}
 });
 app.get('/api/v1/admin/projects',async(_req,res)=>res.json({data:await listProjects(db)}));
+app.post('/api/v1/admin/projects/import',async(req,res)=>{
+ try{
+  const data=await importProject(db,String(res.locals.adminId),req.body);
+  return res.status(req.body.action==='preview'?200:201).json({data});
+ }catch(e){
+  if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'SLUG_EXISTS','This project slug already exists. Choose a new slug.');
+  throw e;
+ }
+});
 app.post('/api/v1/admin/projects',async(req,res)=>{
  try{return res.status(201).json({data:await createProject(db,req.body)})}
  catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')return fail(res,409,'SLUG_EXISTS','This project slug already exists.');throw e}

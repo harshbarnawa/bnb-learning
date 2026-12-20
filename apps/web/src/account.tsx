@@ -1,3 +1,4 @@
+import {DailyActions,useWallet} from './daily';
 import {Ideas} from './ideas';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -45,15 +46,37 @@ export function Profile({account,onUpdate}:{account:Account;onUpdate:(a:Account)
 export function Dashboard({account}:{account:Account}){
  const {progress:p,error,retry}=useLearningProgress(account.id);
  const member=useMembership(account.id);
- return <><div className="page-heading"><span className="eyebrow">YOUR WORKSPACE</span><h1>Welcome, {account.name||account.username}.</h1><p>Keep building, one task at a time.</p></div>{member&&<section className="panel membership-banner"><div><h2>{member.plan==='FREE'?'Free':member.plan==='PLUS'?'Plus':'Pro'} membership</h2><p>{member.expiresAt?'Active until '+new Date(member.expiresAt).toLocaleDateString():'Explore free learning projects.'}</p></div><a href="#subscriptions" className="text-link">Manage plan →</a></section>}{error?<ProgressError error={error} retry={retry}/>:!p?<p role="status">Loading learning progress…</p>:<>
- <div className="progress-stats">{[['Enrolled projects',p.enrollments],['Verified XP',p.xp],['Available credits',p.credits],['Verified tasks',p.verifiedTasks]].map(([label,value])=><article className="stat" key={label}><small>{label}</small><h2>{Number(value).toLocaleString()}</h2></article>)}</div>
+ const {wallet}=useWallet();
+ return <><div className="page-heading"><span className="eyebrow">YOUR WORKSPACE</span><h1>Welcome, {account.name||account.username}.</h1><p>Keep building, one task at a time.</p></div><DailyActions/>{account.role==='ADMIN'?<section className="panel membership-banner"><div><h2>Admin testing access</h2><p>All Plus and Pro projects are unlocked.</p></div><a className="text-link" href="#premium">Open premium projects →</a></section>:member&&<section className="panel membership-banner"><div><h2>{member.plan==='FREE'?'Free':member.plan==='PLUS'?'Plus':'Pro'} membership</h2><p>{member.expiresAt?'Active until '+new Date(member.expiresAt).toLocaleDateString():'Explore free learning projects.'}</p></div><a href="#subscriptions" className="text-link">Manage plan →</a></section>}{error?<ProgressError error={error} retry={retry}/>:!p?<p role="status">Loading learning progress…</p>:<>
+ <div className="progress-stats">{[['Enrolled projects',p.enrollments],['Verified XP',p.xp],['Available credits',wallet?.balance??p.credits],['Verified tasks',p.verifiedTasks]].map(([label,value])=><article className="stat" key={label}><small>{label}</small><h2>{Number(value).toLocaleString()}</h2></article>)}</div>
  <LevelCard progress={p}/><ActivityHeatmap activity={p.activity}/><ProjectProgressList progress={p}/><AchievementGrid progress={p}/><ProjectBadges progress={p}/></>}<a className="primary" href="#projects">Explore projects →</a></>
 }
-export function RewardsPage({account,onSignIn}:{account:Account|null;onSignIn:()=>void}){
+type PageProps={account:Account|null;onSignIn:()=>void};
+export function RewardsPage({account,onSignIn}:PageProps){
  const {progress:p,error,retry}=useLearningProgress(account?.id);
- return <><div className="page-heading"><h1>XP &amp; Rewards</h1><p>Verify tasks for XP. Complete a project to earn redeemable credits.</p></div>
- {account?(error?<ProgressError error={error} retry={retry}/>:p?<><div className="three-grid"><article className="stat"><small>Available credits</small><h2>{p.credits.toLocaleString()}</h2><p>From your credit ledger</p></article><article className="stat"><small>Verified XP</small><h2>{p.xp.toLocaleString()}</h2><p>From completed tasks</p></article><article className="stat"><small>Achievements</small><h2>{p.achievements.filter(a=>a.unlocked).length}</h2><p>Unlocked milestones</p></article></div><LevelCard progress={p}/></>:<p role="status">Loading your rewards…</p>):<section className="panel"><h2>Your learning rewards</h2><p>Sign in to see your XP, credits and achievements.</p><button className="primary" onClick={onSignIn}>Sign in</button></section>}
- <section className="panel"><h2>Earn credits</h2><p>Each verified task earns XP. Finish every required task to earn credits once per project. XP tracks progress and cannot be spent. Check the store below for current Plus pass availability.</p><div className="three-grid credit-rules">{[['Basic','1'],['Intermediate','2'],['Advanced / Premium','5']].map(([t,n])=><article className="stat" key={t}><small>{t}</small><h2>{n}</h2><p>Credits per completed project</p></article>)}</div></section>
- <Ideas key={account?.id} signedIn={!!account} onSignIn={onSignIn}/>
- <RewardStore key={account?.id??'guest'} account={account} credits={p?.credits??null} onSignIn={onSignIn} onBalanceChange={retry}/>{p&&<AchievementGrid progress={p}/>}</>;
+ return <>
+   <div className="page-heading"><h1>XP &amp; badges</h1><p>Earn XP by verifying tasks. Your XP determines your level and stays with you when you spend credits.</p></div>
+   {account ? error ? <ProgressError error={error} retry={retry}/> : p ? <>
+     <LevelCard progress={p}/>
+     <AchievementGrid progress={p}/>
+     <ProjectBadges progress={p}/>
+   </> : <p role="status">Loading your progress…</p> :
+     <button className="primary" onClick={onSignIn}>Sign in to see your progress</button>}
+   <p><a className="text-link" href="#redeem">View and redeem credits →</a></p>
+ </>;
+}
+export function RedeemPage({account,onSignIn}:PageProps){
+ const {wallet,refresh}=useWallet();
+ return <>
+   <div className="page-heading"><h1>Redeem credits</h1>
+     {account ? <p><strong>{wallet?.balance.toLocaleString()??'…'} available credits</strong> · Spending credits keeps your XP intact.</p> :
+       <button className="primary" onClick={onSignIn}>Sign in to view your balance</button>}
+   </div>
+   {account&&<DailyActions/>}
+   <RewardStore key={account?.id??'guest'} account={account} credits={wallet?.balance??null} onSignIn={onSignIn} onBalanceChange={refresh}/>
+   <section className="panel"><h2>Earn more credits</h2><p>Daily check-in +1 · <a className="text-link" href="#quiz">Daily quiz +5</a></p>
+     <p>Complete a basic project for 1 credit, intermediate for 2, or advanced or premium for 5.</p>
+     <a className="text-link" href="#projects">Browse projects →</a></section>
+   <Ideas key={account?.id} signedIn={!!account} onSignIn={onSignIn}/>
+ </>;
 }

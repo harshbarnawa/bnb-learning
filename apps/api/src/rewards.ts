@@ -62,9 +62,9 @@ export async function listRewards(db:PrismaClient){
 export async function listRedemptions(db:PrismaClient,userId:string){
  return db.redemption.findMany({where:{userId},orderBy:{createdAt:'desc'},take:100,select:historySelect});
 }
-export async function creditHistory(db:PrismaClient,userId:string){
- const events=await db.creditEvent.findMany({where:{userId},orderBy:{createdAt:'desc'},take:100,select:{id:true,sourceKey:true,delta:true,createdAt:true}});
- return events.map(({sourceKey,...e})=>({...e,kind:sourceKey.startsWith('idea:')?'IDEA':sourceKey.startsWith('project:')?'PROJECT':sourceKey.startsWith('verified-task:')?'VERIFIED_TASK':sourceKey.startsWith('redemption-refund:')?'REFUND':sourceKey.startsWith('redemption:')?'REDEMPTION':'OTHER'}));
+export async function creditHistory(db:PrismaClient|Tx,userId:string,positiveOnly=false){
+ const events=await db.creditEvent.findMany({where:{userId,...(positiveOnly?{delta:{gt:0}}:{})},orderBy:[{createdAt:'desc'},{id:'desc'}],take:positiveOnly?20:100,select:{id:true,sourceKey:true,delta:true,createdAt:true}});
+ return events.map(({sourceKey,...e})=>({...e,kind:sourceKey.startsWith('daily:checkin:')?'CHECK_IN':sourceKey.startsWith('daily:quiz:')?'QUIZ':sourceKey.startsWith('idea:')?'IDEA':sourceKey.startsWith('project:')?'PROJECT':sourceKey.startsWith('verified-task:')?'VERIFIED_TASK':sourceKey.startsWith('redemption-refund:')?'REFUND':sourceKey.startsWith('redemption:')?'REDEMPTION':'OTHER'}));
 }
 export async function redeemReward(db:PrismaClient,userId:string,input:ReturnType<typeof parseRedemption>){
  return serializable(db,async tx=>{

@@ -184,3 +184,9 @@ Phase 10 - Release readiness
 2026-12-20 — Project finish experience
 - Live portfolio dry run completed all five tasks, awarding 20 XP on each verified task and 1 project credit on the final task. The completion receipt now displays total persisted XP and credits, the derived project badge and completed status; a dismissible accessible reward dialog celebrates completion once per enrollment per browser, with a reopen option for review.
 - Added API/integration checks for the actual completed-project receipt and a browser regression covering the transition from final verification, dismissal and reload. No new reward writes or database migrations; existing completed projects automatically show the receipt.
+
+2026-12-20 — Daily activities, credit notifications and project import
+- Added daily check-in (+1) and three-question quiz (+5 for 3/3). Retries are allowed. The existing credit ledger enforces one award per activity per India calendar day. No migration required.
+- Split XP & badges from Redeem credits. The header balance links to redemption. The bell includes all positive credit sources. Read state is per account and browser.
+- Added admin JSON preview, draft import and atomic publishing with a downloadable example. The server validates checker order, rejects collisions and keeps published versions intact. Admin testing access uses the current role with no paid grant.
+- Added daily rollover, concurrent claims, role changes, all seeded project roadmaps, import and mobile browser coverage. Run integration suites on a freshly seeded disposable database because existing tests use fixed provider and repository IDs.

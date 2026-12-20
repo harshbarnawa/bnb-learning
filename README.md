@@ -57,5 +57,22 @@ Use the API service environment only. Never add secrets to Vite, the repo, chat 
 1. Start HTML & CSS Portfolio and generate the public proof. In a dedicated public repo, commit .bnb-verification, index.html and style.css at the root. Push the default branch and submit its repository URL and the 40-character SHA from `git rev-parse HEAD`.
 2. Verify each phase in order. Each successful check adds 20 XP once. The fifth grants the project badge and one credit. HTML/CSS rules inspect source structure, not rendered appearance.
 3. React labs use a committed Vite starter, named exports in src/logic.js evaluated in a bounded QuickJS WebAssembly context, then a JSX source check. Check the full UI and local server manually. No lab can attest to past activity on a learner's device. Configure GITHUB_VERIFIER_TOKEN on the server for higher GitHub request capacity.
-4. In XP & Rewards, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
+4. In Redeem credits, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
 5. The launch reward has five 30-day Plus passes at 500 credits each. Admin → Rewards controls price and remaining inventory. Repeated seeds preserve grants, stock and custom reward settings.
+
+## Daily credits and notifications
+
+Sign in and check in on Dashboard, Daily quiz or Redeem credits to earn 1 credit. All three quiz answers must be correct to earn 5 more. You can retry. Both rewards reset at midnight in India. Only the server grades answers and awards credits. Concurrent requests share one database entry per learner, activity and day.
+
+The yellow balance opens Redeem credits. The bell shows the latest 20 positive entries, including projects, approved ideas and refunds. It refreshes on local activity, focus, opening the bell and every minute while visible. Opening the list marks it read in this browser. Redeem credits includes the full balance, store, orders and the last 100 credit changes. XP & badges tracks learning progress.
+
+## Importing a project
+
+1. Open Admin dashboard → Import project JSON. Download the [sample file](apps/web/public/project-template.json).
+2. Supply a unique lowercase project slug. An existing module slug reuses that module. A new module is created with the project. Choose BASIC, INTERMEDIATE or ADVANCED and FREE, PLUS or PRO. File limit is 255 KB. Use up to 25 phases, up to 25 tasks per phase and 100 tasks total.
+3. Keep tasks in learning order. Supply title, instructions (10–12,000 characters), checker, eligible and xp (1–500 when eligible, otherwise 0). Give tasks stable lowercase keys with hyphens. Each phase unlocks after the previous phase is complete.
+4. Choose the file to preview it without writing. Select Import as draft for review, or Import and publish when all checks pass. Duplicate slugs never replace existing projects.
+
+The sample reuses the React counter checks. For another existing React lab use setup with GITHUB_REACT_SETUP, then LAB_CHECK keys prefixed by the lab slug in [the lab definitions](packages/contracts/src/labs.ts). For example, a Todo variant uses setup, todo-logic-1, todo-logic-2 and todo-interface. A portfolio variant uses portfolio-portfolio-1 through portfolio-portfolio-5. A single React setup project can use GITHUB_REACT_SETUP alone. VITE_RUNTIME requires an enabled isolated worker. For custom tasks with no matching verifier use NONE and keep the project as a draft until checks are implemented. Uploads cannot install executable checkers.
+
+Administrators have testing access to Plus and Pro content through their current role. This leaves billing and subscription grants unchanged. Phase prerequisites and repository verification still apply.

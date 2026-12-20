@@ -6,12 +6,13 @@ import '@bnb/ui/tokens.css';
 import '@fontsource-variable/inter';
 import './style.css';
 import './layout.css';
+import {WalletNav,WalletProvider,DailyQuiz} from './daily';
 import { HomeIntro } from './home';
 import {
   House,
   LayoutDashboard,
   FolderCode,
-  Trophy,
+  Trophy, Gift, BrainCircuit,
   CreditCard,
   Gem,
   Settings,
@@ -25,14 +26,14 @@ const icons = {
   home: House,
   dashboard: LayoutDashboard,
   projects: FolderCode,
-  rewards: Trophy,
+  rewards: Trophy, redeem: Gift, quiz: BrainCircuit,
   subscriptions: CreditCard,
   premium: Gem,
   settings: Settings,
   admin: ShieldCheck,
 };
 import {AccountAction,EmailNotice} from './identity';
-import { api, Avatar, AuthForm, Profile, Dashboard, RewardsPage } from './account';
+import { api, Avatar, AuthForm, Profile, Dashboard, RewardsPage, RedeemPage } from './account';
 import type { Account } from './account';
 import { Catalog } from './catalog';
 import { LearningWorkspace } from './learning';
@@ -97,7 +98,9 @@ const nav = [
   { id: 'home', label: 'Home', icon: '⌂' },
   { id: 'dashboard', label: 'Dashboard', icon: '▦' },
   { id: 'projects', label: 'Projects', icon: '▤' },
-  { id: 'rewards', label: 'XP & Rewards', icon: '☆' },
+  { id: 'quiz', label: 'Daily quiz', icon: '☆' },
+  { id: 'rewards', label: 'XP & badges', icon: '☆' },
+  { id: 'redeem', label: 'Redeem credits', icon: '◇' },
   { id: 'subscriptions', label: 'Subscriptions', icon: '◇' },
   { id: 'premium', label: 'Premium Features', icon: '♔' },
   { id: 'settings', label: 'Settings', icon: '⚙' },
@@ -389,7 +392,7 @@ function App() {
       [p.name, p.description, ...p.skills].join(' ').toLowerCase().includes(search.toLowerCase()),
   );
   return (
-    <div className={collapsed ? 'collapsed' : ''}>
+    <WalletProvider userId={account?.id}><div className={collapsed ? 'collapsed' : ''}>
       <header className="topbar">
         <button
           className="collapse"
@@ -425,6 +428,7 @@ function App() {
             <Search size={18} />
           </button>
         </form>
+        {account && <WalletNav key={account.id} userId={account.id}/> }
         {account ? (
           <a href="#settings" className="account-chip">
             <Avatar account={account} />
@@ -573,8 +577,8 @@ function App() {
                     >
                       Try it yourself →
                     </button>
-                    <a className="text-link" href={selected.premium ? '#subscriptions' : '#projects'}>
-                      {selected.premium ? 'Subscribe to unlock the course' : 'Explore guided projects'} →
+                    <a className="text-link" href={selected.premium && account?.role !== 'ADMIN' ? '#subscriptions' : '#projects'}>
+                      {selected.premium && account?.role !== 'ADMIN' ? 'Subscribe to unlock the course' : 'Explore guided projects'} →
                     </a>
                   </div>
                   <div id="demo-panel" className="browser" tabIndex={-1}>
@@ -651,6 +655,8 @@ function App() {
               )}
             </>
           )}
+          {page === 'quiz' && <DailyQuiz key={account?.id} signedIn={!!account} onSignIn={()=>openAuth()}/>}
+          {page === 'redeem' && <RedeemPage account={account} onSignIn={()=>openAuth()}/>}
           {page === 'rewards' && <RewardsPage account={account} onSignIn={() => openAuth()} />}
           {page === 'subscriptions' && (
             <Subscriptions key={account?.id ?? 'guest'} account={account} onSignIn={() => openAuth()} />
@@ -668,7 +674,7 @@ function App() {
             <div>
               <h3>Learn</h3>
               <a href="#projects">Project library</a>
-              <a href="#rewards">XP &amp; Rewards</a>
+              <a href="#quiz">Daily quiz</a><a href="#rewards">XP &amp; badges</a><a href="#redeem">Redeem credits</a>
             </div>
             <div>
               <h3>Explore</h3>
@@ -724,7 +730,7 @@ function App() {
           </section>
         </div>
       )}
-    </div>
+    </div></WalletProvider>
   );
 }
 createRoot(document.getElementById('root')!).render(<App />);

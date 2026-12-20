@@ -1,3 +1,4 @@
+import {dailySet} from '../../apps/api/src/daily.ts';
 import {test,expect} from '@playwright/test';
 import {PrismaClient} from '@prisma/client';
 
@@ -19,6 +20,25 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await dialog.getByRole('button',{name:'Create account',exact:true}).click();
  expect((await registerResponse).status(),'registration must return HTTP 201').toBe(201);
  await expect(page.getByRole('heading',{name:'Welcome, Browser Learner.'})).toBeVisible();
+ await page.getByRole('button',{name:'Check in · +1'}).click();
+ await expect(page.locator('.wallet-balance')).toContainText('1');
+ await sidebar.getByRole('link',{name:'Daily quiz'}).click();
+ for(const [index,question] of dailySet().questions.entries()){
+  await page.locator('.daily-form fieldset').nth(index).getByRole('radio').nth(question[2]).check();
+ }
+ await page.getByRole('button',{name:'Submit answers'}).click();
+ await expect(page.getByRole('heading',{name:'Daily quiz complete'})).toBeVisible();
+ await expect(page.locator('.wallet-balance')).toContainText('6');
+ await page.setViewportSize({width:360,height:800});
+ await page.getByRole('button',{name:'Credit notifications, unread'}).click();
+ await expect(page.locator('.wallet-pop li')).toHaveCount(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.getByRole('link',{name:'View credit history'}).click();
+ await expect(page.getByRole('heading',{name:'Credit history'})).toBeVisible();
+ await page.setViewportSize({width:1280,height:720});
+ await sidebar.getByRole('link',{name:'XP & badges'}).click();
+ await expect(page.getByRole('heading',{name:'XP & badges'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Rewards store'})).toHaveCount(0);
  await expect(sidebar.getByRole('link',{name:'Admin dashboard'})).toHaveCount(0);
  await sidebar.getByRole('link',{name:'Settings'}).click();
  await expect(page.getByRole('heading',{name:'Profile settings'})).toBeVisible();
@@ -53,6 +73,12 @@ test('admin browser shows curriculum and rejects an incomplete draft',async({pag
  await expect(page.getByRole('heading',{name:'Admin dashboard'})).toBeVisible();
  await page.getByRole('button',{name:'Curriculum',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Create module'})).toBeVisible();
+ const project=await (await page.request.get('/project-template.json')).json();
+ project.slug+='-'+suffix;
+ await page.getByLabel('Project JSON').setInputFiles({name:'project.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+ await page.getByRole('button',{name:'Import and publish'}).click();
+ await expect(page.getByText('Published curriculum is read-only.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:/Project list/}).click();
  await page.getByLabel('Module name').fill('Browser module '+suffix);
  await page.getByRole('button',{name:'Create module',exact:true}).click();
  await page.getByLabel('Project name').fill('Browser draft '+suffix);

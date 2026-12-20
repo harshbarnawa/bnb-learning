@@ -100,3 +100,50 @@ test('attribution, subscriptions and availability of configured providers',async
  await page.getByText('Forgot password?').click();
  await expect(page.getByText('Send reset link')).toBeVisible();
 });
+
+test('final task displays the actual completion receipt and a dismissible one-time reward popup',async({page})=>{
+ const suffix=Date.now().toString(36),username='e2e_finish_'+suffix;
+ const signed=await page.request.post('/api/v1/auth/register',{headers:{'x-bnb-request':'1'},data:{username,email:username+'@example.com',name:'Finisher',password}});
+ expect(signed.status()).toBe(201);
+ const user=(await signed.json()).data;
+ const joined=await page.request.post('/api/v1/projects/portfolio/enroll',{headers:{'x-bnb-request':'1'}});
+ expect(joined.ok()).toBeTruthy();
+ const id=(await joined.json()).data.id,base='/api/v1/enrollments/'+id;
+ const roadmap=(await (await page.request.get(base)).json()).data;
+ const tasks=roadmap.version.phases.flatMap((p:{tasks:{id:string;xp:number}[]})=>p.tasks);
+ expect(tasks).toHaveLength(5);
+ const db=new PrismaClient(),repoId='e2e-repo-'+suffix,sha='a'.repeat(40);
+ try{
+  await db.repositoryProof.create({data:{enrollmentId:id,token:'proof-'+suffix,repositoryId:repoId,repositoryFullName:'example/portfolio'}});
+  await db.taskCompletion.createMany({data:tasks.slice(0,4).map((t:{id:string;xp:number})=>({enrollmentId:id,taskId:t.id,repositoryId:repoId,commitSha:sha,xp:t.xp,credits:0}))});
+  // Simulate external GitHub success in the disposable database, not a live learner account.
+  await page.route('**'+base+'/tasks/'+tasks[4].id+'/verify',async route=>{
+   await db.$transaction([
+    db.taskCompletion.create({data:{enrollmentId:id,taskId:tasks[4].id,repositoryId:repoId,commitSha:sha,xp:tasks[4].xp,credits:1}}),
+    db.creditEvent.create({data:{userId:user.id,sourceKey:'project:'+id,delta:1}})
+   ]);
+   await route.fulfill({json:{data:{status:'VERIFIED'}}});
+  });
+  await page.goto('/#learning/'+id);
+  await expect(page.getByRole('heading',{name:'Connect your contact links'})).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Congratulations!'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Verify task',exact:true}).click();
+  const popup=page.getByRole('dialog',{name:'Congratulations!'});
+  await expect(popup).toBeVisible();
+  await expect(popup.getByText('+100',{exact:true})).toBeVisible();
+  await expect(popup.getByText('+1',{exact:true})).toBeVisible();
+  await expect(popup.getByText('Badge unlocked:')).toBeVisible();
+  await popup.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(popup).toHaveCount(0);
+  await expect(page.getByText('✓ Completed',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Project completed!'})).toBeVisible();
+  await expect(popup).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'View achievement'}).click();
+  await expect(popup).toBeVisible();
+  expect(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+ }finally{await db.$disconnect();}
+});

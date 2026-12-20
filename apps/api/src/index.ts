@@ -178,11 +178,20 @@ app.get('/api/v1/enrollments/:id',async(req,res)=>{
  const row=await db.enrollment.findFirst({where:{id:req.params.id,userId:user.id},select:{id:true,project:{select:{title:true,slug:true}},version:{select:{number:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,tasks:{orderBy:{position:'asc'},select:{id:true,title:true,position:true,xp:true}}}}}}}});
  if(!row)return fail(res,404,'NOT_FOUND','Enrollment not found.');
  if(!await canAccess(db,user.id,row.version.accessTier))return fail(res,403,'SUBSCRIPTION_REQUIRED','An active subscription is required.');
- const completed=await db.taskCompletion.findMany({where:{enrollmentId:row.id},select:{taskId:true}});
+ const completed=await db.taskCompletion.findMany({where:{enrollmentId:row.id},select:{taskId:true,xp:true,credits:true,verifiedAt:true}});
  const ids=new Set(completed.map(c=>c.taskId));
  let nextUnlocked=true;
  const phases=row.version.phases.map(p=>{const unlocked=nextUnlocked,completed=p.tasks.length>0&&p.tasks.every(t=>ids.has(t.id));nextUnlocked=unlocked&&completed;return {...p,unlocked,completed,tasks:p.tasks.map(t=>({...t,verified:ids.has(t.id)}))};});
- return res.json({data:{...row,version:{...row.version,phases}}});
+ const taskIds=new Set(phases.flatMap(p=>p.tasks.map(t=>t.id)));
+ const records=completed.filter(c=>taskIds.has(c.taskId));
+ // The completion receipt and badge are derived from persisted awards, never granted by the UI.
+ const completion=phases.length>0&&phases.every(p=>p.completed)?{
+  xp:records.reduce((total,c)=>total+c.xp,0),
+  credits:records.reduce((total,c)=>total+c.credits,0),
+  completedAt:new Date(Math.max(...records.map(c=>c.verifiedAt.getTime()))).toISOString(),
+  badge:{id:'project:'+row.id,title:row.project.title}
+ }:null;
+ return res.json({data:{...row,completion,version:{...row.version,phases}}});
 });
 // Task instructions are scoped to the authenticated student's pinned curriculum.
 async function verificationContext(enrollmentId:string|string[],taskId:string|string[],userId:string){

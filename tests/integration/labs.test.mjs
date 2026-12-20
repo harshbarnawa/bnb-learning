@@ -93,6 +93,15 @@ test("portfolio verification, XP, badge and reviewed idea credits", async () => 
         recordCompletion(db, u.id, id, phases[i].tasks[0].id, token, data);
       await save();
       assert.equal((await save()).alreadyVerified, true);
+      const receipt=(await get(path)).completion;
+      if(i<4)assert.equal(receipt,null);
+      else {
+        assert.equal(receipt.xp,100);
+        assert.equal(receipt.credits,1);
+        assert.equal(receipt.badge.id,"project:"+id);
+        assert.equal(receipt.badge.title,"HTML & CSS Portfolio");
+        assert.ok(Number.isFinite(Date.parse(receipt.completedAt)));
+      }
       const summary = await get("/dashboard");
       assert.deepEqual(
         [summary.xp, summary.credits, summary.projectBadges.length],

@@ -136,3 +136,29 @@ progress::-webkit-progress-bar{background:var(--bnb-border);border-radius:99px}p
 .membership-banner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .membership-banner h2,.membership-banner p{margin:4px 0}
 @media(max-width:860px){.subscription-grid{grid-template-columns:1fr}}
+
+/* Project completion receipt — matches the existing BNB light theme. */
+.completion-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.completion-status{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;font-size:.78rem;font-weight:750;color:var(--bnb-accent-text);background:var(--bnb-soft-green);border:1px solid var(--bnb-border);border-radius:999px;white-space:nowrap}
+.completion-banner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:17px;padding:20px;background:var(--bnb-soft-green);border:1px solid var(--bnb-border);border-radius:16px;margin-bottom:22px}
+.completion-banner .completion-rewards{grid-column:2/4}
+.completion-banner .completion-actions{grid-column:2/4}
+.completion-copy{min-width:0}.completion-copy h2{color:var(--bnb-accent-text);font-size:1.4rem}.completion-copy p{margin:5px 0 0;overflow-wrap:anywhere}
+.completion-medal{width:70px;height:70px;display:grid;place-items:center;flex:none;background:var(--bnb-surface);color:var(--bnb-accent-text);border:1px solid var(--bnb-border);border-radius:20px}
+.completion-rewards{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.completion-rewards>div{display:grid;gap:5px;padding:13px 10px;background:var(--bnb-surface);border:1px solid var(--bnb-border);border-radius:10px;min-width:0}
+.completion-rewards strong{font-size:1.35rem;line-height:1.1;color:var(--bnb-accent-text);overflow-wrap:anywhere}
+.completion-rewards small{font-size:.75rem;line-height:1.35}
+.completion-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.completion-dialog{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:30px 24px 24px;text-align:center;border:1px solid var(--bnb-border);border-radius:20px;background:var(--bnb-surface);color:var(--bnb-ink);box-shadow:0 20px 72px #102a2333}
+.completion-dialog::backdrop{background:#132c285c;backdrop-filter:blur(3px)}
+.completion-dialog .completion-medal{margin:0 auto 16px;width:90px;height:90px;background:var(--bnb-soft-green);border-radius:50%;animation:completion-pop .38s ease-out}
+.completion-dialog .completion-copy h2{font-size:clamp(1.5rem,5vw,2rem)}
+.completion-dialog .completion-copy p{margin:8px 0 20px}
+.completion-dialog .completion-rewards{margin:0 0 16px;text-align:center}
+.completion-dialog .completion-actions{justify-content:center}
+.completion-badge-label{margin:0 0 18px;overflow-wrap:anywhere;color:var(--bnb-ink)}
+.completion-close{position:absolute;top:10px;right:10px;line-height:1;font-size:1.2rem;padding:8px 11px;border:0;background:transparent}
+@keyframes completion-pop{from{transform:scale(.75);opacity:.45}to{transform:scale(1);opacity:1}}
+@media(max-width:700px){.completion-banner{grid-template-columns:auto minmax(0,1fr);padding:15px;gap:12px}.completion-banner .completion-rewards,.completion-banner .completion-actions{grid-column:1/-1}.completion-medal{width:56px;height:56px}.completion-rewards>div{padding:12px 8px}.completion-rewards strong{font-size:1.15rem}.completion-dialog{padding:25px 16px 20px}}
+@media(prefers-reduced-motion:reduce){.completion-dialog .completion-medal{animation:none}}

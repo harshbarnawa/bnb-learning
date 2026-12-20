@@ -1,10 +1,11 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {api} from './account';
 
 type TaskSummary={id:string;title:string;position:number;xp:number;verified:boolean};
 type Phase={id:string;title:string;position:number;completed:boolean;unlocked:boolean;tasks:TaskSummary[]};
-type Roadmap={id:string;project:{title:string;slug:string};version:{number:number;phases:Phase[]}};
+type ProjectReceipt={xp:number;credits:number;completedAt:string;badge:{id:string;title:string}};
+type Roadmap={id:string;completion?:ProjectReceipt|null;project:{title:string;slug:string};version:{number:number;phases:Phase[]}};
 type Proof={token:string;repositoryFullName:string|null};
 type Completion={commitSha:string;xp:number;credits:number;verifiedAt:string};
 type RuntimeJob={id:string;state:'QUEUED'|'RUNNING'|'PASSED'|'FAILED'|'ERROR';message:string;commitSha:string};
@@ -32,8 +33,33 @@ function VerificationPanel({task,base,onVerified}:{task:TaskDetail;base:string;o
  </div>;
 }
 
+
+function CompletionReceipt({receipt,totalTasks,modal=false}:{receipt:ProjectReceipt;totalTasks:number;modal?:boolean}){
+ return <>
+  <div className="completion-medal" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="9" r="6"/><path d="m9.5 9 1.7 1.7 3.5-3.5M8 14l-1 7 5-3 5 3-1-7"/></svg></div>
+  <div className="completion-copy"><h2 id={modal?'completion-dialog-title':undefined}>{modal?'Congratulations!':'Project completed!'}</h2>
+  <p>{modal?'You completed '+receipt.badge.title+'.':receipt.badge.title+' · All '+totalTasks+' tasks verified.'}</p></div>
+  <div className="completion-rewards">
+   <div><strong>+{receipt.xp}</strong><small>XP earned</small></div>
+   <div><strong>+{receipt.credits}</strong><small>{receipt.credits===1?'Credit earned':'Credits earned'}</small></div>
+   <div><strong><span aria-hidden="true">✓ </span>Badge</strong><small>Project badge earned</small></div>
+  </div>
+ </>;
+}
+function CompletionDialog({receipt,totalTasks,onDismiss}:{receipt:ProjectReceipt;totalTasks:number;onDismiss:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const node=dialog.current;if(node&&!node.open)node.showModal();return()=>{if(node?.open)node.close()}},[]);
+ return <dialog ref={dialog} className="completion-dialog" aria-labelledby="completion-dialog-title" onCancel={e=>{e.preventDefault();onDismiss()}}>
+  <button className="completion-close" type="button" aria-label="Close rewards popup" onClick={onDismiss}>×</button>
+  <CompletionReceipt receipt={receipt} totalTasks={totalTasks} modal/>
+  <p className="completion-badge-label">Badge unlocked: <strong>{receipt.badge.title}</strong></p>
+  <div className="completion-actions"><a className="primary" href="#rewards" onClick={onDismiss}>View XP &amp; Rewards</a><button type="button" onClick={onDismiss}>Continue</button></div>
+ </dialog>;
+}
+
 export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  const [roadmap,setRoadmap]=useState<Roadmap|null>(null),[roadmapError,setRoadmapError]=useState(''),[selected,setSelected]=useState(''),[detail,setDetail]=useState<TaskDetail|null>(null),[taskError,setTaskError]=useState(''),[retry,setRetry]=useState(0),[roadmapRetry,setRoadmapRetry]=useState(0);
+ const [celebration,setCelebration]=useState(false),seenReceipt=useRef<string|null>(null);
  const base='/enrollments/'+encodeURIComponent(enrollmentId);
  useEffect(()=>{
   let active=true;
@@ -69,6 +95,15 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  },[base,selected,jobState]);
  const tasks=roadmap?.version.phases.flatMap(p=>p.tasks)??[];
  const totalVerified=tasks.filter(t=>t.verified).length;
+ const receipt=roadmap?.completion??null;
+ const receiptKey=receipt?'bnb:completion:'+receipt.badge.id+':'+receipt.completedAt:null;
+ useEffect(()=>{
+  if(!receiptKey||seenReceipt.current===receiptKey)return;
+  seenReceipt.current=receiptKey;
+  try{if(localStorage.getItem(receiptKey)==='seen')return;}catch{/* Storage may be disabled; show once per workspace mount. */}
+  setCelebration(true);
+ },[receiptKey]);
+ function dismissCelebration(){if(receiptKey){try{localStorage.setItem(receiptKey,'seen')}catch{/* no storage */}}setCelebration(false);}
  function refreshVerified(){setRetry(n=>n+1);api<Roadmap>(base).then(setRoadmap).catch(()=>setRoadmapRetry(n=>n+1));}
  const accessibleTasks=roadmap?.version.phases.filter(p=>p.unlocked).flatMap(p=>p.tasks)??[];
  const index=tasks.findIndex(t=>t.id===selected),accessibleIndex=accessibleTasks.findIndex(t=>t.id===selected);
@@ -76,7 +111,8 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
  return <>
   <a href="#dashboard" className="text-link">← My projects</a>
   {roadmapError?<section className="panel" role="alert"><p>{roadmapError}</p>{roadmapError.toLowerCase().includes('subscription')&&<a className="primary" href="#subscriptions">Manage subscription →</a>}<button onClick={()=>setRoadmapRetry(n=>n+1)}>Retry</button></section>:!roadmap?<p role="status">Loading your project…</p>:<>
-   <div className="page-heading learning-heading"><h1>{roadmap.project.title}</h1><p>{roadmap.version.phases.length} phases · {totalVerified}/{tasks.length} verified · Curriculum {roadmap.version.number}</p></div>
+   <div className="page-heading learning-heading"><div className="completion-heading"><h1>{roadmap.project.title}</h1>{receipt&&<span className="completion-status" role="status">✓ Completed</span>}</div><p>{roadmap.version.phases.length} phases · {totalVerified}/{tasks.length} verified · Curriculum {roadmap.version.number}</p></div>
+   {receipt&&<><section className="completion-banner" aria-label="Project completion rewards"><CompletionReceipt receipt={receipt} totalTasks={tasks.length}/><div className="completion-actions"><a className="primary" href="#rewards">View rewards</a><button type="button" onClick={()=>setCelebration(true)}>View achievement</button></div></section>{celebration&&<CompletionDialog receipt={receipt} totalTasks={tasks.length} onDismiss={dismissCelebration}/>}</>}
    {!tasks.length?<section className="panel"><p>This curriculum does not contain tasks yet.</p></section>:<div className="learning-layout">
     <aside className="learning-outline" aria-label="Project phases">
      <h2>Project roadmap</h2>
@@ -92,7 +128,7 @@ export function LearningWorkspace({enrollmentId}:{enrollmentId:string}){
       <details className="check-help"><summary>How does verification work?</summary><p>Build in VS Code and push to your public GitHub repository. Commit the BNB proof file once. After pushing each task, click Verify task; BNB automatically identifies the latest default-branch commit. Never commit secrets or node_modules.</p>
  <p>Setup checks inspect committed files only. Runtime checks require a lockfile and run a fresh install, build and server probe in isolation. A successful local run alone does not award XP.</p><p>For React projects only, <a className="text-link" href="/bnb-check.mjs" download>download bnb-check.mjs</a> into the project folder. Start Vite, then run <code>node bnb-check.mjs 5173</code> in a second terminal. Replace 5173 with your port. This checks local files and the Vite response without uploading code.</p></details>
       <VerificationPanel key={current.id} task={current} base={base} onVerified={refreshVerified}/>
-      <div className="learning-navigation"><button disabled={accessibleIndex<=0} onClick={()=>setSelected(accessibleTasks[accessibleIndex-1].id)}>← Previous task</button><button className="primary" disabled={accessibleIndex<0||accessibleIndex===accessibleTasks.length-1} onClick={()=>setSelected(accessibleTasks[accessibleIndex+1].id)}>Next task →</button></div>
+      <div className="learning-navigation"><button disabled={accessibleIndex<=0} onClick={()=>setSelected(accessibleTasks[accessibleIndex-1].id)}>← Previous task</button>{receipt&&accessibleIndex===accessibleTasks.length-1?<a className="primary" href="#dashboard">Back to dashboard →</a>:<button className="primary" disabled={accessibleIndex<0||accessibleIndex===accessibleTasks.length-1} onClick={()=>setSelected(accessibleTasks[accessibleIndex+1].id)}>Next task →</button>}</div>
      </>}
     </section>
    </div>}

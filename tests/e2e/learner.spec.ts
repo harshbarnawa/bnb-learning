@@ -125,7 +125,7 @@ test('final task displays the actual completion receipt and a dismissible one-ti
    await route.fulfill({json:{data:{status:'VERIFIED'}}});
   });
   await page.goto('/#learning/'+id);
-  await expect(page.getByRole('heading',{name:'Connect your contact links'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Connect your contact links',exact:true})).toBeVisible();
   await expect(page.getByRole('dialog',{name:'Congratulations!'})).toHaveCount(0);
   await page.getByRole('button',{name:'Verify task',exact:true}).click();
   const popup=page.getByRole('dialog',{name:'Congratulations!'});

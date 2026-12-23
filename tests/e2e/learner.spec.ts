@@ -61,6 +61,7 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await card.getByRole('button',{name:'Start project'}).click();
  const preview=page.getByRole('dialog',{name:'React Starter Workshop'});
  await expect(preview.getByText('What you’ll build')).toBeVisible();
+ await expect(preview.locator('.reward-preview')).toContainText(/\d+ XP · \d+ credit/);
  await preview.getByRole('button',{name:'Start project'}).click();
  await expect(page.getByRole('button',{name:'Generate repository proof'})).toBeVisible();
  await page.getByRole('button',{name:'BNB AI'}).click();

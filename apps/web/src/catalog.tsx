@@ -482,10 +482,12 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
                 <p>{selected.skills.join(' · ')}</p>
                 {selected.v.fullyVerifiable && (
                   <div className="reward-preview">
-                    <strong>
-                      {selected.v.xp} XP · {selected.v.credits}{' '}
-                      {selected.v.credits === 1 ? 'credit' : 'credits'}
-                    </strong>
+                    {Number.isFinite(selected.v.xp) && Number.isFinite(selected.v.credits) && (
+                      <strong>
+                        {selected.v.xp} XP · {selected.v.credits}{' '}
+                        {selected.v.credits === 1 ? 'credit' : 'credits'}
+                      </strong>
+                    )}
                     <small>Project badge on completion</small>
                   </div>
                 )}

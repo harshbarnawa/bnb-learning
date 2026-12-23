@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect, useRef, useContext, useCallback, type ReactNode } from 'react';
-import { api } from './api';
+import { api, ApiError } from './api';
 import type { Progress } from './progress';
 import { useMembership, type Membership } from './subscriptions';
 import type { Account } from './account';
@@ -85,7 +85,12 @@ export function SpaceProvider({ account, children }: { account: Account | null; 
         setReady(true);
       })
       .catch((e) => {
-        if (n === seq.current) setError(message(e));
+        if (n !== seq.current) return;
+        setError(
+          e instanceof ApiError && e.status === 404
+            ? 'Your learner workspace is waiting for the API update.'
+            : message(e),
+        );
       })
       .finally(() => {
         if (n === seq.current) reading.current = false;

@@ -1,86 +1,434 @@
 # BNB Learning
 
-**Learn. Build. Level Up.**
+### Learn. Build. Level Up.
 
-A project-based developer learning platform by Board N Byte. Students work through guided projects, verify actual code, and earn XP and redeemable credits.
+A project-based developer learning platform by **Board N Byte**, designed to help developers build real-world projects, validate their skills, and earn rewards through practical learning.
 
-## Product scope
-- Free MERN fundamentals and premium advanced projects (e-commerce, streaming, real-time chat).
-- Versioned modules → projects → phases → tasks; guided task instructions.
-- GitHub-linked verification with static checks and isolated runtime tests; no self-awarded completion.
-- XP, levels, achievements, project badges, activity heatmap and streaks.
-- Credits per completed eligible project: basic 1, intermediate 2, advanced or premium 5. Redeem for merchandise or subscription rewards.
-- Editable developer profile, Free/Plus/Pro plans, and admin draft/preview/test/publish workflow.
-- Future contextual BNB AI mentor.
+[Live Platform](https://bnb-learning.vercel.app) · [Developer Portfolio](https://harshbarnawa.in)
 
-## Development roadmap
-1. Architecture and design system
-2. Landing and authentication
-3. Student dashboard and profile
-4. Modules and catalog
-5. Learning interface
-6. Verification engine
-7. XP, credits, streaks, rewards and unlocks
-8. Admin CMS
-9. Subscriptions
-10. Testing and deployment
+![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Language-3178C6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-Backend-000000?logo=express)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma)
+![Status](https://img.shields.io/badge/Status-Active_Development-16B98A)
 
-## Stack
-React, TypeScript, Vite, shared CSS tokens, Express, PostgreSQL/Prisma, GitHub verification, PostgreSQL-backed job queue, and optional isolated Vercel Sandbox worker.
+---
 
-## Status
-MVP implementation includes account authentication, versioned curriculum, admin editing, premium entitlements, reward redemption, and supported GitHub verification. Built-in labs check committed files, JavaScript function behavior and required interface structure. Hosted payments and runtime verification are disabled by default. See the deployment checklist before public release. Never commit credentials, private test fixtures or student data. Public source visibility does not imply an open-source license.
+## About
 
-## Run and understand the project
-- [Local setup, Prisma Studio and Postman](docs/local-development.md)
+BNB Learning is built around a simple idea:
+
+> The best way to learn software development is by building software.
+
+Instead of relying entirely on tutorials, BNB Learning provides structured projects divided into phases and practical tasks.
+
+Learners implement features, submit their code through GitHub, complete automated verification checks, and unlock new milestones while earning XP, badges, and redeemable credits.
+
+## Core Features
+
+### Project-Based Learning
+
+- Structured learning paths and project library.
+- Beginner, intermediate, and advanced projects.
+- Versioned curriculum with phases and tasks.
+- Guided implementation instructions.
+- Progressive phase unlocking.
+- Bookmarks, private notes, and weekly learning goals.
+
+### Automated Code Verification
+
+- GitHub repository integration.
+- Commit-specific code submissions.
+- Static source-code verification.
+- JavaScript function execution using bounded QuickJS environments.
+- Interface structure validation.
+- Optional isolated runtime verification.
+- Server-controlled completion and reward tracking.
+
+### Gamification
+
+- Experience points (XP) and levels.
+- Project completion badges.
+- Achievements and learning streaks.
+- Developer activity heatmap.
+- Daily check-ins and quizzes.
+- Credit-based reward system.
+
+### Developer Profile
+
+- Customizable developer profiles.
+- Verified project completion history.
+- Featured completed projects.
+- Shareable public profile at `/u/username`.
+- Configurable profile and activity visibility.
+
+### Administration
+
+- Curriculum and project management.
+- Draft, preview, test, and publish workflow.
+- JSON-based project importing.
+- Student and session management.
+- Community idea moderation.
+- Reward inventory management.
+- Administrative access to premium content for testing.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend interface |
+| TypeScript | Type-safe application development |
+| Vite | Frontend development and build tooling |
+| Express.js | Backend REST API |
+| PostgreSQL | Relational database |
+| Prisma | Database ORM and migrations |
+| Neon | Hosted PostgreSQL infrastructure |
+| GitHub API | Repository and code verification |
+| QuickJS | Bounded JavaScript evaluation |
+| Razorpay | Payment integration |
+| Resend | Transactional emails |
+| Vercel | Frontend hosting |
+| Render | Backend hosting |
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    U[Developer / Student]
+    W[React + TypeScript Frontend]
+    A[Express REST API]
+    P[Prisma ORM]
+    D[(PostgreSQL / Neon)]
+    Q[PostgreSQL-backed Job Queue]
+    G[GitHub API]
+    V[Verification Engine]
+    S[Optional Isolated Runtime Worker]
+    R[Razorpay]
+    E[Resend]
+
+    U --> W
+    W --> A
+    A --> P
+    P --> D
+    A --> Q
+    Q --> V
+    V --> G
+    V -.-> S
+    A --> R
+    A --> E
+```
+
+## Learning Hierarchy
+
+```text
+Learning Module
+└── Project
+    ├── Phase 1
+    │   ├── Task 1
+    │   └── Task 2
+    ├── Phase 2
+    │   ├── Task 1
+    │   └── Task 2
+    └── Project Completion
+        ├── XP
+        ├── Badge
+        └── Credits
+```
+
+## How It Works
+
+1. Create an account on BNB Learning.
+2. Explore the project library and select a project.
+3. Follow the guided phases and implementation tasks.
+4. Build and test the project locally.
+5. Push the required code to GitHub.
+6. Submit the repository URL and commit SHA.
+7. Complete automated verification checks.
+8. Unlock subsequent phases and earn rewards.
+9. Showcase completed projects on your developer profile.
+
+Project completion is determined by server-side verification rather than self-reported progress.
+
+## Credits and Rewards
+
+BNB Learning rewards verified learning activities with platform credits.
+
+| Activity | Credits |
+|---|---:|
+| Daily check-in | 1 |
+| Daily quiz | 5 |
+| Basic project completion | 1 |
+| Intermediate project completion | 2 |
+| Advanced or premium project completion | 5 |
+| Approved project idea | 100 |
+| Approved feature idea | 50 |
+
+Credits can be redeemed for eligible subscription passes and merchandise, subject to reward availability.
+
+The launch reward offers a 30-day Plus pass for 200 credits, with limited inventory.
+
+Daily rewards reset at midnight in India. Quiz answers are graded by the server, and database constraints prevent duplicate daily rewards.
+
+## Subscription Plans
+
+| Plan | Price | Duration |
+|---|---:|---|
+| Free | ₹0 | No expiry |
+| Plus | ₹199 | 30 days |
+| Pro | ₹399 | 30 days |
+
+Plus and Pro are one-time access passes, not automatically renewing subscriptions.
+
+Premium learning content includes advanced projects such as e-commerce applications, streaming platforms, and real-time communication systems.
+
+Availability depends on published curriculum and enabled payment configuration.
+
+## Local Development
+
+### Prerequisites
+
+- Node.js 22.16 or later within the Node.js 22 release line
+- npm
+- Git
+- PostgreSQL database
+- Required environment variables
+
+Refer to the complete local development documentation for database configuration, dependency installation, migrations, and application startup.
+
+- [Local development guide](docs/local-development.md)
+- [Prisma Studio and Postman setup](docs/local-development.md)
 - [Deployment and release checklist](docs/deployment.md)
 - [Development notes](notes.txt)
 
-## Project verification and administration
-The catalog reports whether all phases have enabled checks. Start with HTML & CSS Portfolio for five cumulative GitHub checks. Projects marked practice-only can have incomplete checks. Task XP is separate from the one-time project reward. Existing awards count toward that project's credit limit without reducing an existing balance.
+Always use a separate development database when testing migrations, destructive operations, payments, or experimental features.
 
-Administrators can use Students to find learners by name or username and revoke their active sessions. Revocation takes effect on the next authenticated API request. It does not delete accounts or change roles.
+## Project Verification
 
-## Activation checklist
+The verification engine evaluates supported project requirements using committed GitHub source code.
 
-Use the API service environment only. Never add secrets to Vite, the repo, chat or screenshots.
+### Example: HTML & CSS Portfolio
 
-- Google Web OAuth redirect URI `https://bnb-learning.vercel.app/api/v1/auth/google/callback`. Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
-- GitHub OAuth App callback URL `https://bnb-learning.vercel.app/api/v1/auth/github/callback`. Configure GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET. Login requires a verified primary email. Existing users keep their original sign-in method.
-- Configure RESEND_API_KEY and EMAIL_FROM with a verified sender. Confirmation and password reset links expire after 30 minutes. Existing accounts can request a new confirmation on the dashboard. Confirmation is optional for legacy password access.
-- The API exposes provider availability at /api/v1/auth/options. WEB_ORIGIN must begin with the actual public web origin.
-- One-time INR passes last 30 days. Plus defaults to 19900 paise and Pro to 39900 paise. Configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and a separate RAZORPAY_WEBHOOK_SECRET. Register payment_link.paid at https://bnb-learning-api-zwbe.onrender.com/api/v1/webhooks/razorpay. First test in an isolated non-production environment with a separate database, matching callback origin and test credentials. Set PAYMENTS_ENABLED=true for checkout. Production requires live credentials and PAYMENTS_ALLOW_LIVE=true. A browser redirect alone cannot grant a pass. Check refunds, support policies, commercial hosting eligibility and actual premium content before launch.
-- A learner can download bnb-check.mjs from task help and run it from the Vite project root with Node 22. This diagnostic checks package folders and loopback HTTP only. The API never accepts a local pass as proof.
+1. Enroll in the HTML & CSS Portfolio project.
+2. Generate the required public verification proof.
+3. Create a dedicated public GitHub repository.
+4. Commit the following files at the repository root:
 
-## Guided labs and idea credits
+```text
+.bnb-verification
+index.html
+style.css
+```
 
-1. Start HTML & CSS Portfolio and generate the public proof. In a dedicated public repo, commit .bnb-verification, index.html and style.css at the root. Push the default branch and submit its repository URL and the 40-character SHA from `git rev-parse HEAD`.
-2. Verify each phase in order. Each successful check adds 20 XP once. The fifth grants the project badge and one credit. HTML/CSS rules inspect source structure, not rendered appearance.
-3. React labs use a committed Vite starter, named exports in src/logic.js evaluated in a bounded QuickJS WebAssembly context, then a JSX source check. Check the full UI and local server manually. No lab can attest to past activity on a learner's device. Configure GITHUB_VERIFIER_TOKEN on the server for higher GitHub request capacity.
-4. In Earn credits, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
-5. The launch reward has five 30-day Plus passes at 200 credits each. Admin → Rewards controls price and remaining inventory. Repeated seeds preserve grants, stock and custom reward settings.
+5. Push the files to the default branch.
+6. Obtain the commit SHA:
 
-## Learner workspace
+```bash
+git rev-parse HEAD
+```
 
-- Browse the project library in list or grid view. Open a project for its phase overview and verification requirements. My projects opens the enrolled version and resumes at the first unfinished task. The learning paths group the published labs and derive progress from verified project completions.
-- Bookmarks, private notes, last visits, weekly goals and preferences belong to the signed-in account. Dashboard uses the last seven UTC days for task goals and the India calendar for daily check-ins.
-- Profile visibility is off by default. Settings → Privacy enables a shareable `/u/username` page. Activity sharing has a separate switch. The public API lists completed projects and profile details, with no private notes, account contact fields, wallet, orders or session identifiers. To feature a completed project, select it under My profile.
-- The BNB AI panel is a UI preview. It shows the current task and has a disabled composer. No AI service, prompt storage or inference is connected.
-- Apply `20261223090000_learner_space` and release the matching API before publishing the web build. The migration changes the original 500-credit Plus offer to 200 when the plan, slug and duration match. It preserves remaining stock, previous redemptions and other prices. The web host must serve the SPA entry point for `/u/:username` and proxy `/api/v1` to the matching backend.
+7. Submit the repository URL and SHA.
+8. Verify each phase in sequence.
 
-## Daily credits and notifications
+Each successful eligible check grants 20 XP once. Completing the fifth portfolio phase awards the project badge and one credit.
 
-Sign in and check in on Dashboard, Daily quiz or Earn credits to earn 1 credit. All three quiz answers must be correct to earn 5 more. You can retry. Both rewards reset at midnight in India. Only the server grades answers and awards credits. Concurrent requests share one database entry per learner, activity and day.
+HTML and CSS checks validate source structure rather than rendered visual appearance.
 
-The yellow balance opens the Redeem store. The bell shows the latest 20 positive entries, including projects, approved ideas and refunds. It refreshes on local activity, focus, opening the bell and every minute while visible. Opening the list marks it read in this browser. The Redeem store includes the full balance, store, orders and the last 100 credit changes. XP & badges tracks learning progress.
+React labs use committed Vite starters, named exports from `src/logic.js`, bounded JavaScript evaluation, and JSX structure checks.
 
-## Importing a project
+Learners should still test the complete interface and application behavior locally.
 
-1. Open Admin dashboard → Import project JSON. Download the [sample file](apps/web/public/project-template.json).
-2. Supply a unique lowercase project slug. An existing module slug reuses that module. A new module is created with the project. Choose BASIC, INTERMEDIATE or ADVANCED and FREE, PLUS or PRO. File limit is 255 KB. Use up to 25 phases, up to 25 tasks per phase and 100 tasks total.
-3. Keep tasks in learning order. Supply title, instructions (10–12,000 characters), checker, eligible and xp (1–500 when eligible, otherwise 0). Give tasks stable lowercase keys with hyphens. Each phase unlocks after the previous phase is complete.
-4. Choose the file to preview it without writing. Select Import as draft for review, or Import and publish when all checks pass. Duplicate slugs never replace existing projects.
+Practice-only projects may contain incomplete verification coverage.
 
-The sample reuses the React counter checks. For another existing React lab use setup with GITHUB_REACT_SETUP, then LAB_CHECK keys prefixed by the lab slug in [the lab definitions](packages/contracts/src/labs.ts). For example, a Todo variant uses setup, todo-logic-1, todo-logic-2 and todo-interface. A portfolio variant uses portfolio-portfolio-1 through portfolio-portfolio-5. A single React setup project can use GITHUB_REACT_SETUP alone. VITE_RUNTIME requires an enabled isolated worker. For custom tasks with no matching verifier use NONE and keep the project as a draft until checks are implemented. Uploads cannot install executable checkers.
+## Administration and Project Importing
 
-Administrators have testing access to Plus and Pro content through their current role. This leaves billing and subscription grants unchanged. Phase prerequisites and repository verification still apply.
+Administrators can create projects manually or import structured project definitions through JSON.
+
+1. Open **Admin Dashboard → Import Project JSON**.
+2. Download the [project template](apps/web/public/project-template.json).
+3. Configure the project, module, phases, tasks, XP, and verification rules.
+4. Preview the JSON without writing to the database.
+5. Import as draft or publish after validation.
+
+### Import Limits
+
+| Property | Limit |
+|---|---:|
+| JSON file size | 255 KB |
+| Phases per project | 25 |
+| Tasks per phase | 25 |
+| Total tasks | 100 |
+| Eligible task XP | 1–500 |
+| Task instruction length | 10–12,000 characters |
+
+Project slugs must be unique and lowercase. Existing module slugs reuse their corresponding modules.
+
+Supported difficulty levels:
+
+- `BASIC`
+- `INTERMEDIATE`
+- `ADVANCED`
+
+Supported access levels:
+
+- `FREE`
+- `PLUS`
+- `PRO`
+
+See the [lab definitions](packages/contracts/src/labs.ts) for supported verification keys.
+
+Custom tasks without an implemented verifier should use `NONE` and remain in draft until verification is available.
+
+JSON uploads cannot install executable verification code.
+
+Administrators receive premium testing access through their role without modifying billing records or subscription grants.
+
+## Community Ideas
+
+Verified learners can submit project and feature suggestions.
+
+- A maximum of three pending ideas per learner.
+- Administrators review submitted ideas.
+- Approved project ideas grant 100 credits.
+- Approved feature ideas grant 50 credits.
+- Rewards are issued only once.
+- Self-approval is prohibited.
+
+## Environment Configuration
+
+Configure sensitive environment variables on the API service only.
+
+| Integration | Variables |
+|---|---|
+| Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub OAuth | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Email service | `RESEND_API_KEY`, `EMAIL_FROM` |
+| GitHub verification | `GITHUB_VERIFIER_TOKEN` |
+| Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+| Payment activation | `PAYMENTS_ENABLED`, `PAYMENTS_ALLOW_LIVE` |
+| Web origin | `WEB_ORIGIN` |
+
+### OAuth Callback URLs
+
+```text
+Google:
+https://bnb-learning.vercel.app/api/v1/auth/google/callback
+
+GitHub:
+https://bnb-learning.vercel.app/api/v1/auth/github/callback
+```
+
+GitHub OAuth requires a verified primary email. Existing accounts retain their original sign-in method.
+
+Provider availability is exposed through:
+
+```text
+/api/v1/auth/options
+```
+
+Email confirmation and password reset links expire after 30 minutes.
+
+### Payment Webhook
+
+```text
+https://bnb-learning-api-zwbe.onrender.com/api/v1/webhooks/razorpay
+```
+
+Required webhook event:
+
+```text
+payment_link.paid
+```
+
+Test payments in an isolated environment before enabling production checkout.
+
+Production checkout requires live credentials and explicit live payment activation. A successful browser redirect alone cannot grant subscription access.
+
+## Development Roadmap
+
+| Phase | Milestone |
+|---|---|
+| 01 | Architecture and design system |
+| 02 | Landing page and authentication |
+| 03 | Student dashboard and profile |
+| 04 | Learning modules and project catalog |
+| 05 | Interactive learner workspace |
+| 06 | Automated verification engine |
+| 07 | XP, credits, achievements, and rewards |
+| 08 | Administrative content management |
+| 09 | Subscription and payment integration |
+| 10 | Testing, deployment, and optimization |
+
+### Future Development
+
+- Contextual BNB AI mentor.
+- Expanded advanced project library.
+- AI-assisted project planning.
+- Improved verification coverage.
+- Personalized learning recommendations.
+- Enhanced developer analytics.
+
+The BNB AI panel currently serves as a UI preview. AI inference, prompt storage, and live mentoring are not connected.
+
+## Security and Privacy
+
+- Server-side verification and reward allocation.
+- Role-based administrative access.
+- Account session revocation.
+- Commit-specific GitHub verification.
+- Isolated execution for supported verification workflows.
+- Private learner notes and account information.
+- Public profiles disabled by default.
+- Separate control for public activity sharing.
+- Server-side payment webhook validation.
+
+Never commit:
+
+- API keys or OAuth secrets.
+- Database connection credentials.
+- Payment credentials.
+- Private test fixtures.
+- Student information.
+- Production environment files.
+
+## Deployment
+
+- **Frontend:** Vercel
+- **Backend:** Render
+- **Database:** Neon PostgreSQL
+
+The frontend and backend must use compatible releases.
+
+Apply the required Prisma migrations before releasing dependent application features, including the `20261223090000_learner_space` migration for the learner workspace.
+
+The web host must support SPA routing for public developer profiles and proxy `/api/v1` requests to the matching backend.
+
+Review the [deployment checklist](docs/deployment.md) before production releases.
+
+## Project Status
+
+BNB Learning is under active development.
+
+The MVP includes authentication, versioned curriculum, learner profiles, project verification, gamification, reward redemption, administrative tools, and premium entitlements.
+
+Hosted payment processing and optional runtime verification depend on the deployment environment and activation settings.
+
+## License
+
+This repository is publicly visible for development transparency.
+
+Public source visibility does not constitute an open-source license or grant unrestricted permission to redistribute the software.
+
+## Developer
+
+**Harsh Barnawa**  
+Founder & Developer, Board N Byte
+
+- [Portfolio](https://harshbarnawa.in)
+- [BNB Learning](https://bnb-learning.vercel.app)
+
+---
+
+**Built for developers who learn by building.**
+
+© Board N Byte. All rights reserved.

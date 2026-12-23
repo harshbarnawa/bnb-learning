@@ -57,14 +57,22 @@ Use the API service environment only. Never add secrets to Vite, the repo, chat 
 1. Start HTML & CSS Portfolio and generate the public proof. In a dedicated public repo, commit .bnb-verification, index.html and style.css at the root. Push the default branch and submit its repository URL and the 40-character SHA from `git rev-parse HEAD`.
 2. Verify each phase in order. Each successful check adds 20 XP once. The fifth grants the project badge and one credit. HTML/CSS rules inspect source structure, not rendered appearance.
 3. React labs use a committed Vite starter, named exports in src/logic.js evaluated in a bounded QuickJS WebAssembly context, then a JSX source check. Check the full UI and local server manually. No lab can attest to past activity on a learner's device. Configure GITHUB_VERIFIER_TOKEN on the server for higher GitHub request capacity.
-4. In Redeem credits, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
-5. The launch reward has five 30-day Plus passes at 500 credits each. Admin → Rewards controls price and remaining inventory. Repeated seeds preserve grants, stock and custom reward settings.
+4. In Earn credits, verified learners may have three pending ideas. Admin → Ideas handles approval or rejection. Approval issues 100 credits for a project or 50 for a feature once. Self-approval is blocked. Review originality before awarding.
+5. The launch reward has five 30-day Plus passes at 200 credits each. Admin → Rewards controls price and remaining inventory. Repeated seeds preserve grants, stock and custom reward settings.
+
+## Learner workspace
+
+- Browse the project library in list or grid view. Open a project for its phase overview and verification requirements. My projects opens the enrolled version and resumes at the first unfinished task. The learning paths group the published labs and derive progress from verified project completions.
+- Bookmarks, private notes, last visits, weekly goals and preferences belong to the signed-in account. Dashboard uses the last seven UTC days for task goals and the India calendar for daily check-ins.
+- Profile visibility is off by default. Settings → Privacy enables a shareable `/u/username` page. Activity sharing has a separate switch. The public API lists completed projects and profile details, with no private notes, account contact fields, wallet, orders or session identifiers. To feature a completed project, select it under My profile.
+- The BNB AI panel is a UI preview. It shows the current task and has a disabled composer. No AI service, prompt storage or inference is connected.
+- Apply `20261223090000_learner_space` and release the matching API before publishing the web build. The migration changes the original 500-credit Plus offer to 200 when the plan, slug and duration match. It preserves remaining stock, previous redemptions and other prices. The web host must serve the SPA entry point for `/u/:username` and proxy `/api/v1` to the matching backend.
 
 ## Daily credits and notifications
 
-Sign in and check in on Dashboard, Daily quiz or Redeem credits to earn 1 credit. All three quiz answers must be correct to earn 5 more. You can retry. Both rewards reset at midnight in India. Only the server grades answers and awards credits. Concurrent requests share one database entry per learner, activity and day.
+Sign in and check in on Dashboard, Daily quiz or Earn credits to earn 1 credit. All three quiz answers must be correct to earn 5 more. You can retry. Both rewards reset at midnight in India. Only the server grades answers and awards credits. Concurrent requests share one database entry per learner, activity and day.
 
-The yellow balance opens Redeem credits. The bell shows the latest 20 positive entries, including projects, approved ideas and refunds. It refreshes on local activity, focus, opening the bell and every minute while visible. Opening the list marks it read in this browser. Redeem credits includes the full balance, store, orders and the last 100 credit changes. XP & badges tracks learning progress.
+The yellow balance opens the Redeem store. The bell shows the latest 20 positive entries, including projects, approved ideas and refunds. It refreshes on local activity, focus, opening the bell and every minute while visible. Opening the list marks it read in this browser. The Redeem store includes the full balance, store, orders and the last 100 credit changes. XP & badges tracks learning progress.
 
 ## Importing a project
 

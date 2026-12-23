@@ -1,3 +1,4 @@
+import {useSpace} from './space'
 import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Bell, CalendarCheck, CheckCircle2, Coins, X} from 'lucide-react';
@@ -56,7 +57,9 @@ export function WalletNav({userId}:{userId:string}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const key = 'bnb:credits:seen:'+userId;
   const [seen,setSeen] = useState(()=>{try{return localStorage.getItem(key)}catch{return null}});
-  const latest = wallet?.events[0]?.id;
+  const {preferences:p}=useSpace()
+  const events=wallet?.events.filter(e=>['CHECK_IN','QUIZ'].includes(e.kind)?p.notifyDaily:['PROJECT','VERIFIED_TASK'].includes(e.kind)?p.notifyProjects:p.notifyCredits)??[]
+  const latest=events[0]?.id;
   const unread = !!latest && seen !== latest;
   useEffect(()=>{
     if(!open) return;
@@ -79,9 +82,9 @@ export function WalletNav({userId}:{userId:string}) {
     {open&&<section className="wallet-pop" aria-label="Credit notifications">
       <div><strong>Credit notifications</strong><button aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={16}/></button></div>
       {failed&&<button onClick={refresh}>Couldn’t sync. Retry</button>}
-      {!wallet ? !failed&&<p>Loading…</p> : !wallet.events.length ? <p>Check in today to earn your first credit.</p> :
-        <ul>{wallet.events.map(event=><li key={event.id}><Coin/><div>{eventLabel[event.kind]}<small>{new Date(event.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></div><b>+{event.delta}</b></li>)}</ul>}
-      <a className="text-link" href="#redeem" onClick={()=>setOpen(false)}>View credit history →</a>
+      {!wallet ? !failed&&<p>Loading…</p> : !events.length ? <p>No credit notifications to show.</p> :
+        <ul>{events.map(event=><li key={event.id}><Coin/><div>{eventLabel[event.kind]}<small>{new Date(event.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></div><b>+{event.delta}</b></li>)}</ul>}
+      <a className="text-link" href="#credits" onClick={()=>setOpen(false)}>View credit history →</a>
     </section>}
   </div>;
 }

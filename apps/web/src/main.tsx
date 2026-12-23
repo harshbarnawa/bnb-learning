@@ -1,4 +1,3 @@
-import {Thumbnail} from './thumbnail';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,13 +5,21 @@ import '@bnb/ui/tokens.css';
 import '@fontsource-variable/inter';
 import './style.css';
 import './layout.css';
-import {WalletNav,WalletProvider,DailyQuiz} from './daily';
+import { WalletNav, WalletProvider, DailyQuiz } from './daily';
 import { HomeIntro } from './home';
 import {
+  BookOpen,
+  Bookmark,
+  Route,
+  NotebookPen,
+  Coins,
+  Crown,
   House,
   LayoutDashboard,
   FolderCode,
-  Trophy, Gift, BrainCircuit,
+  Trophy,
+  Gift,
+  BrainCircuit,
   CreditCard,
   Gem,
   Settings,
@@ -20,26 +27,38 @@ import {
   Menu,
   Search,
   LogOut,
-  LogIn,
 } from 'lucide-react';
 const icons = {
+  paths: Route,
+  mine: BookOpen,
+  saved: Bookmark,
+  notes: NotebookPen,
+  earn: Coins,
   home: House,
   dashboard: LayoutDashboard,
   projects: FolderCode,
-  rewards: Trophy, redeem: Gift, quiz: BrainCircuit,
+  rewards: Trophy,
+  redeem: Gift,
+  quiz: BrainCircuit,
   subscriptions: CreditCard,
   premium: Gem,
   settings: Settings,
   admin: ShieldCheck,
 };
-import {AccountAction,EmailNotice} from './identity';
-import { api, Avatar, AuthForm, Profile, Dashboard, RewardsPage, RedeemPage } from './account';
+import { SpaceProvider } from './space';
+import { AccountMenu } from './navigation';
+import { Dashboard, Notes } from './dashboard';
+import { Developer, SettingsPage } from './profile';
+import { Help } from './subscriptions';
+import { AccountAction, EmailNotice } from './identity';
+import { api, AuthForm, RewardsPage, RedeemPage } from './account';
 import type { Account } from './account';
 import { Catalog } from './catalog';
 import { LearningWorkspace } from './learning';
 import { AdminDashboard } from './admin';
 import { Subscriptions } from './subscriptions';
 import { ApiError } from './api';
+import './studio.css';
 
 const projects = [
   {
@@ -56,7 +75,7 @@ const projects = [
     id: 'notes',
     name: 'Notes App',
     icon: '✎',
-    level: 'Basic',
+    level: 'Intermediate',
     premium: false,
     description: 'Create and edit notes in a clean, interactive interface.',
     skills: ['React', 'JavaScript'],
@@ -69,7 +88,7 @@ const projects = [
     level: 'Advanced',
     premium: true,
     description: 'Build a complete online store with products and a cart.',
-    skills: ['React', 'Express', 'MongoDB'],
+    skills: ['React', 'JavaScript', 'CSS'],
     credits: 5,
   },
   {
@@ -79,7 +98,7 @@ const projects = [
     level: 'Advanced',
     premium: true,
     description: 'Create a streaming catalog with a personalized watchlist.',
-    skills: ['React', 'REST API', 'MongoDB'],
+    skills: ['React', 'JavaScript', 'localStorage'],
     credits: 5,
   },
   {
@@ -88,32 +107,53 @@ const projects = [
     icon: '▤',
     level: 'Advanced',
     premium: true,
-    description: 'Build a real-time messaging app.',
-    skills: ['React', 'Node.js', 'WebSockets'],
+    description: 'Sync messages across two tabs in your browser.',
+    skills: ['React', 'JavaScript', 'BroadcastChannel'],
     credits: 5,
   },
 ] as const;
 type Project = (typeof projects)[number];
 const nav = [
-  { id: 'home', label: 'Home', icon: '⌂' },
-  { id: 'dashboard', label: 'Dashboard', icon: '▦' },
-  { id: 'projects', label: 'Projects', icon: '▤' },
-  { id: 'quiz', label: 'Daily quiz', icon: '☆' },
-  { id: 'rewards', label: 'XP & badges', icon: '☆' },
-  { id: 'redeem', label: 'Redeem credits', icon: '◇' },
-  { id: 'subscriptions', label: 'Subscriptions', icon: '◇' },
-  { id: 'premium', label: 'Premium Features', icon: '♔' },
-  { id: 'settings', label: 'Settings', icon: '⚙' },
-  { id: 'admin', label: 'Admin dashboard', icon: '▦' },
+  { id: 'home', label: 'Home', group: 'Learn' },
+  { id: 'dashboard', label: 'Dashboard', group: 'Learn' },
+  { id: 'projects', label: 'Projects', group: 'Learn' },
+  { id: 'paths', label: 'Learning paths', group: 'Learn' },
+  { id: 'quiz', label: 'Daily quiz', group: 'Learn' },
+  { id: 'mine', label: 'My projects', group: 'My space' },
+  { id: 'saved', label: 'Saved projects', group: 'My space' },
+  { id: 'notes', label: 'My notes', group: 'My space' },
+  { id: 'rewards', label: 'XP & badges', group: 'Rewards' },
+  { id: 'earn', label: 'Earn credits', group: 'Rewards' },
+  { id: 'redeem', label: 'Redeem store', group: 'Rewards' },
+  { id: 'settings', label: 'Settings', group: 'Account' },
+  { id: 'admin', label: 'Admin dashboard', group: 'Account' },
+  { id: 'premium', label: 'Premium projects', group: 'Premium' },
+  { id: 'subscriptions', label: 'Plans & pricing', group: 'Premium' },
 ] as const;
-type Page = (typeof nav)[number]['id'] | 'learning';
-// Private routes depend on the authenticated server session, never browser storage.
-const privatePages: readonly Page[] = ['dashboard', 'settings', 'learning', 'admin'];
+const extra = ['profile', 'help', 'orders', 'credits', 'public'] as const;
+type Page = (typeof nav)[number]['id'] | (typeof extra)[number] | 'learning';
+const privatePages: readonly Page[] = [
+  'dashboard',
+  'mine',
+  'saved',
+  'notes',
+  'profile',
+  'orders',
+  'credits',
+  'settings',
+  'learning',
+  'admin',
+];
+const publicName = () => /^\/u\/([a-z0-9_]{3,24})\/?$/.exec(location.pathname)?.[1];
 function learningIdFromHash() {
   return /^#learning\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1] ?? '';
 }
 function requestedPage(): Page {
-  return learningIdFromHash() ? 'learning' : (nav.find((n) => n.id === location.hash.slice(1))?.id ?? 'home');
+  if (publicName() && !location.hash) return 'public';
+  const key = location.hash.slice(1).split('/')[0];
+  return learningIdFromHash()
+    ? 'learning'
+    : (nav.find((n) => n.id === key)?.id ?? extra.find((x) => x === key && x !== 'public') ?? 'home');
 }
 function pageFromHash(): Page {
   return requestedPage();
@@ -259,44 +299,14 @@ function Demo({ project }: { project: Project }) {
     </div>
   );
 }
-function ProjectCard({ project, onTry }: { project: Project; onTry: () => void }) {
-  return (
-    <article className="project-card">
-      <Thumbnail slug={project.id}/>
-      <div className="tags">
-        <span>{project.level}</span>
-        <span>{project.premium ? 'Premium' : 'Free'}</span>
-      </div>
-      <h3>{project.name}</h3>
-      <p>{project.description}</p>
-      <div className="skills">
-        {project.skills.map((s) => (
-          <span key={s}>{s}</span>
-        ))}
-      </div>
-      <div className="card-bottom">
-        <small>
-          +{project.credits} {project.credits === 1 ? 'credit' : 'credits'} / project
-        </small>
-        {project.premium ? (
-          <a href="#subscriptions" className="text-link">
-            Subscribe to unlock →
-          </a>
-        ) : (
-          <button onClick={onTry}>Try demo →</button>
-        )}
-      </div>
-    </article>
-  );
-}
-if(new URLSearchParams(location.search).get('payment')==='return'){
- history.replaceState(null,'','/#subscriptions');
-}
 function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [page, setPage] = useState<Page>(pageFromHash);
+  const [sub, setSub] = useState(() => location.hash.split('/')[1] || '');
   const [learningId, setLearningId] = useState(learningIdFromHash);
   const [selected, setSelected] = useState<Project>(projects[0]);
+  const [initialHash] = useState(() => location.hash);
+  const [returnProject, setReturnProject] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const [search, setSearch] = useState('');
   const [mobile, setMobile] = useState(false);
@@ -336,7 +346,8 @@ function App() {
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [serviceAttempt]);
-  function openAuth(mode: 'login' | 'register' = 'login') {
+  function openAuth(mode: 'login' | 'register' = 'login', project = '') {
+    setReturnProject(project);
     setAuthMode(mode);
     setShowAuth(true);
   }
@@ -354,9 +365,12 @@ function App() {
   useEffect(() => {
     const f = () => {
       if (sessionReady && !account && privatePages.includes(requestedPage())) {
-        setShowAuth(true);
+        openAuth();
         history.replaceState(null, '', '#home');
       }
+      if (publicName() && location.hash) history.replaceState(null, '', '/' + location.hash);
+      setSub(location.hash.split('/')[1] || '');
+      if (requestedPage() !== 'projects') setSearch('');
       setPage(pageFromHash());
       setLearningId(learningIdFromHash());
       setMobile(false);
@@ -386,351 +400,367 @@ function App() {
       ),
     );
   }
-  const visible = projects.filter(
-    (p) =>
-      (page !== 'premium' || p.premium) &&
-      [p.name, p.description, ...p.skills].join(' ').toLowerCase().includes(search.toLowerCase()),
-  );
   return (
-    <WalletProvider userId={account?.id}><div className={collapsed ? 'collapsed' : ''}>
-      <header className="topbar">
-        <button
-          className="collapse"
-          aria-label="Toggle sidebar"
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((c) => !c)}
-        >
-          <Menu size={21} />
-        </button>
-        <button
-          className="mobile-toggle"
-          aria-expanded={mobile}
-          aria-label="Toggle navigation"
-          onClick={() => setMobile((v) => !v)}
-        >
-          <Menu size={21} />
-        </button>
-        <Brand />
-        <form
-          className="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            location.hash = 'projects';
-          }}
-        >
-          <input
-            aria-label="Search projects"
-            placeholder="Search projects or skills..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <button aria-label="Search" type="submit">
-            <Search size={18} />
-          </button>
-        </form>
-        {account && <WalletNav key={account.id} userId={account.id}/> }
-        {account ? (
-          <a href="#settings" className="account-chip">
-            <Avatar account={account} />
-            <span>{account.name || account.username}</span>
-          </a>
-        ) : (
-          <button className="primary sign-in" onClick={() => openAuth()}>
-            Sign in
-          </button>
-        )}
-      </header>
-      {mobile && <button className="scrim" aria-label="Close navigation" onClick={() => setMobile(false)} />}
-      <aside
-        onClick={(e) => {
-          if ((e.target as Element).closest('a,button')) setMobile(false);
-        }}
-        className={mobile ? 'sidebar open' : 'sidebar'}
-        aria-label="Main navigation"
-      >
-        <p className="nav-heading">LEARN</p>
-        <nav>
-          {nav
-            .filter(
-              (n) =>
-                (!!account || !privatePages.includes(n.id)) &&
-                (n.id !== 'admin' || account?.role === 'ADMIN'),
-            )
-            .map((n) => {
-              const Icon = icons[n.id];
-              return (
-                <a
-                  key={n.id}
-                  href={'#' + n.id}
-                  aria-current={page === n.id ? 'page' : undefined}
-                  className={page === n.id || (page === 'learning' && n.id === 'dashboard') ? 'active' : ''}
-                >
-                  <span className="nav-icon" aria-hidden="true">
-                    <Icon size={19} />
-                  </span>
-                  {n.label}
-                </a>
-              );
-            })}
-        </nav>
-        <div className="sidebar-bottom">
-          <p className="nav-heading">ACCOUNT</p>
-          {account ? (
-            <>
-              <button onClick={() => void logout()}>
-                <LogOut size={18} /> Sign out
-              </button>
-              <p>Signed in as @{account.username}</p>
-            </>
-          ) : (
-            <>
-              <button onClick={() => openAuth()}>
-                <LogIn size={18} /> Sign in
-              </button>
-              <p>Sign in to save your progress and manage your profile.</p>
-            </>
-          )}
-        </div>
-      </aside>
-      <div className="workspace">
-        <main>
-          <AccountAction/>
-          {account&&!account.emailVerifiedAt&&(page==='settings'||page==='dashboard')&&<EmailNotice/>}
-          {accountError && <p role="alert">{accountError}</p>}
-          {!sessionReady && privatePages.includes(page) && <p>Checking session…</p>}
-          {account &&
-            page === 'admin' &&
-            (account.role === 'ADMIN' ? (
-              <AdminDashboard key={account.id} />
-            ) : (
-              <section className="panel">
-                <h1>Access denied</h1>
-                <p>This page is only available to administrators.</p>
-                <a className="primary" href="#dashboard">
-                  Go to dashboard
-                </a>
-              </section>
-            ))}
-          {account && page === 'dashboard' && <Dashboard key={account.id} account={account} />}
-          {account && page === 'learning' && learningId && (
-            <LearningWorkspace key={account.id + learningId} enrollmentId={learningId} />
-          )}{' '}
-          {account && page === 'settings' && (
-            <Profile key={account.id} account={account} onUpdate={setAccount} />
-          )}
-          {page === 'home' && (
-            <>
-              <HomeIntro
-                browse={(term) => {
-                  setSearch(term);
-                  location.hash = 'projects';
-                }}
-                preview={() => openDemo(selected)}
-              />
-              <section id="showcase" className="showcase">
-                <div className="section-title">
-                  <div>
-                    <h2>Project playground</h2>
-                    <p>Try a working example before you start a project.</p>
-                  </div>
-                  <a className="text-link" href="#projects" onClick={() => setSearch('')}>
-                    All projects →
-                  </a>
-                </div>
-                <div className="project-tabs" aria-label="Choose a project demo">
-                  {projects.map((p) => (
-                    <button
-                      key={p.id}
-                      aria-pressed={p.id === selected.id}
-                      className={p.id === selected.id ? 'selected' : ''}
-                      onClick={() => setSelected(p)}
-                    >
-                      <span aria-hidden="true">{p.icon}</span> {p.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="playground">
-                  <div className="playground-info">
-                    <div className="tags">
-                      <span>{selected.level}</span>
-                      <span>{selected.premium ? 'Premium course' : 'Free course'}</span>
-                    </div>
-                    <h3>{selected.name}</h3>
-                    <p>{selected.description}</p>
-                    <div className="skills">
-                      {selected.skills.map((s) => (
-                        <span key={s}>{s}</span>
-                      ))}
-                    </div>
-                    <p className="small">
-                      Try the interactive preview. Demo actions do not earn XP or credits.
-                    </p>
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        document
-                          .querySelector<HTMLElement>(
-                            '#demo-panel input, #demo-panel textarea, #demo-panel button',
-                          )
-                          ?.focus()
-                      }
-                    >
-                      Try it yourself →
-                    </button>
-                    <a className="text-link" href={selected.premium && account?.role !== 'ADMIN' ? '#subscriptions' : '#projects'}>
-                      {selected.premium && account?.role !== 'ADMIN' ? 'Subscribe to unlock the course' : 'Explore guided projects'} →
-                    </a>
-                  </div>
-                  <div id="demo-panel" className="browser" tabIndex={-1}>
-                    <div className="browser-bar">
-                      <i />
-                      <i />
-                      <i />
-                      <span>{selected.name} / interactive preview</span>
-                    </div>
-                    <Demo key={selected.id} project={selected} />
-                  </div>
-                </div>
-              </section>
-
-              {!account && (
-                <section className="account-cta">
-                  <div>
-                    <span className="eyebrow">YOUR LEARNING JOURNEY</span>
-                    <h2>Build today. Pick up tomorrow.</h2>
-                    <p>A free account will keep your projects, XP, credits and learning streak together.</p>
-                    <ul className="benefits">
-                      <li>Verified progress</li>
-                      <li>Project badges</li>
-                      <li>XP and streaks</li>
-                      <li>Redeemable credits</li>
-                    </ul>
-                  </div>
-                  <div className="account-actions">
-                    <h3>Make it your own.</h3>
-                    <p>Explore the playground without an account.</p>
-                    <button className="primary" onClick={() => openAuth()}>
-                      Sign in
-                    </button>
-                    <button onClick={() => openAuth('register')}>Create an account</button>
-                  </div>
-                </section>
-              )}
-            </>
-          )}
-          {(page === 'projects' || page === 'premium') && (
-            <>
-              <div className="page-heading">
-                <h1>{page === 'premium' ? 'Premium projects' : 'Project library'}</h1>
-                <p>Browse published learning projects and start building.</p>
-              </div>
-              <label className="filter">
-                Filter projects
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by name or skill"
-                />
-              </label>
-              {serviceReady ? (
-                <Catalog
-                  key={page}
-                  account={account}
-                  premium={page === 'premium'}
-                  search={search}
-                  onSignIn={() => openAuth()}
-                />
-              ) : (
-                <>
-                  <p>
-                    Connecting to the learning service. You can explore local demo previews while it starts.
-                  </p>
-                  <div className="project-grid">
-                    {visible.map((p) => (
-                      <ProjectCard key={p.id} project={p} onTry={() => openDemo(p)} />
-                    ))}
-                  </div>
-                  {!visible.length && <p>No matching projects.</p>}
-                </>
-              )}
-            </>
-          )}
-          {page === 'quiz' && <DailyQuiz key={account?.id} signedIn={!!account} onSignIn={()=>openAuth()}/>}
-          {page === 'redeem' && <RedeemPage account={account} onSignIn={()=>openAuth()}/>}
-          {page === 'rewards' && <RewardsPage account={account} onSignIn={() => openAuth()} />}
-          {page === 'subscriptions' && (
-            <Subscriptions key={account?.id ?? 'guest'} account={account} onSignIn={() => openAuth()} />
-          )}
-        </main>
-        <footer>
-          <div className="footer-grid">
-            <div>
-              <Brand />
-              <p>Practical learning for the next generation of developers.</p>
-              <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
-                Board N Byte ↗
-              </a>
-            </div>
-            <div>
-              <h3>Learn</h3>
-              <a href="#projects">Project library</a>
-              <a href="#quiz">Daily quiz</a><a href="#rewards">XP &amp; badges</a><a href="#redeem">Redeem credits</a>
-            </div>
-            <div>
-              <h3>Explore</h3>
-              <a href="#premium">Premium projects</a>
-              <a href="#subscriptions">Subscriptions</a>
-            </div>
-            <div>
-              <h3>Connect</h3>
-              <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
-                Visit Board N Byte ↗
-              </a>
-            </div>
-          </div>
-          <div className="footer-bottom">© {new Date().getFullYear()} Board N Byte. All rights reserved. <a href="https://harshbarnawa.in" target="_blank" rel="noopener noreferrer">Developed by Harsh Barnawa</a></div>
-        </footer>
-      </div>
-      {showAuth && (
-        <div className="overlay" onClick={() => setShowAuth(false)}>
-          <section
-            className="auth-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button className="close" autoFocus onClick={() => setShowAuth(false)} aria-label="Close">
-              ×
+    <SpaceProvider key={account?.id || 'guest'} account={account}>
+      <WalletProvider userId={account?.id}>
+        <div className={collapsed ? 'collapsed' : ''}>
+          <header className="topbar">
+            <button
+              className="collapse"
+              aria-label="Toggle sidebar"
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed((c) => !c)}
+            >
+              <Menu size={21} />
+            </button>
+            <button
+              className="mobile-toggle"
+              aria-expanded={mobile}
+              aria-label="Toggle navigation"
+              onClick={() => setMobile((v) => !v)}
+            >
+              <Menu size={21} />
             </button>
             <Brand />
-            <h2 id="auth-title">
-              {authMode === 'register' ? 'Create your BNB account' : 'Sign in to BNB Learning'}
-            </h2>
-            {serviceReady ? (
-              <AuthForm
-                mode={authMode}
-                onMode={() => setAuthMode((m) => (m === 'login' ? 'register' : 'login'))}
-                onSuccess={(a) => {
-                  history.replaceState(null, '', '#dashboard');
-                  setAccount(a);
-                  setShowAuth(false);
-                  setPage('dashboard');
+            {!['projects', 'mine', 'saved', 'paths', 'premium'].includes(page) ? (
+              <form
+                className="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  location.hash = 'projects';
                 }}
-              />
-            ) : (
-              <>
-                <p>Connecting to the account service. Free hosting may need a moment to wake up.</p>
-                <button onClick={() => setServiceAttempt((n) => n + 1)}>Retry connection</button>
-                <button className="primary" onClick={() => setShowAuth(false)}>
-                  Continue exploring
+              >
+                <input
+                  aria-label="Search projects"
+                  placeholder="Search projects or skills..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <button aria-label="Search" type="submit">
+                  <Search size={18} />
                 </button>
-              </>
+              </form>
+            ) : (
+              <div style={{ flex: 1 }} />
             )}
-          </section>
+            {account && <WalletNav key={account.id} userId={account.id} />}
+            {account ? (
+              <AccountMenu logout={logout} />
+            ) : (
+              <button className="primary sign-in" onClick={() => openAuth()}>
+                Sign in
+              </button>
+            )}
+          </header>
+          {mobile && (
+            <button className="scrim" aria-label="Close navigation" onClick={() => setMobile(false)} />
+          )}
+          <aside
+            onClick={(e) => {
+              if ((e.target as Element).closest('a,button')) setMobile(false);
+            }}
+            className={mobile ? 'sidebar open' : 'sidebar'}
+            aria-label="Main navigation"
+          >
+            {['Learn', 'My space', 'Rewards', 'Account', 'Premium'].map((group) => {
+              const links = nav.filter(
+                (n) =>
+                  n.group === group &&
+                  (!!account || !privatePages.includes(n.id)) &&
+                  (n.id !== 'admin' || account?.role === 'ADMIN'),
+              );
+              return (
+                !!links.length && (
+                  <div className={'nav-group ' + (group === 'Premium' ? 'nav-end' : '')} key={group}>
+                    <p className="nav-heading">{group.toUpperCase()}</p>
+                    <nav>
+                      {links.map((n) => {
+                        const Icon = n.id === 'subscriptions' ? Crown : icons[n.id];
+                        const current =
+                          page === n.id ||
+                          (page === 'learning' && n.id === 'mine') ||
+                          (['orders', 'credits'].includes(page) && n.id === 'redeem');
+                        return (
+                          <a
+                            key={n.id}
+                            href={'#' + n.id}
+                            aria-current={current ? 'page' : undefined}
+                            className={
+                              (current ? 'active ' : '') + (n.id === 'subscriptions' ? 'plans-link' : '')
+                            }
+                            onClick={() => setSearch('')}
+                          >
+                            <Icon size={17} />
+                            {n.label}
+                          </a>
+                        );
+                      })}
+                    </nav>
+                  </div>
+                )
+              );
+            })}
+            {account && (
+              <div className="sidebar-bottom">
+                <button onClick={logout}>
+                  <LogOut size={17} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </aside>
+          <div className="workspace">
+            <main className={'page-' + page}>
+              <AccountAction route={initialHash} />
+              {account && !account.emailVerifiedAt && (page === 'settings' || page === 'dashboard') && (
+                <EmailNotice />
+              )}
+              {accountError && <p role="alert">{accountError}</p>}
+              {!sessionReady && privatePages.includes(page) && <p>Checking session…</p>}
+              {account &&
+                page === 'admin' &&
+                (account.role === 'ADMIN' ? (
+                  <AdminDashboard key={account.id} />
+                ) : (
+                  <section className="panel">
+                    <h1>Access denied</h1>
+                    <p>This page is only available to administrators.</p>
+                    <a className="primary" href="#dashboard">
+                      Go to dashboard
+                    </a>
+                  </section>
+                ))}
+              {account && page === 'dashboard' && <Dashboard />}
+              {account && page === 'learning' && learningId && (
+                <LearningWorkspace key={account.id + learningId} enrollmentId={learningId} />
+              )}{' '}
+              {account && page === 'settings' && <SettingsPage section={sub} onUpdate={setAccount} />}
+              {page === 'profile' && account && <Developer key="owner" />}
+              {page === 'public' && <Developer key={publicName()} username={publicName()} />}
+              {page === 'help' && <Help />}
+              {page === 'notes' && account && <Notes />}
+              {page === 'home' && (
+                <>
+                  <HomeIntro
+                    browse={(term) => {
+                      setSearch(term);
+                      location.hash = 'projects';
+                    }}
+                    preview={() => openDemo(selected)}
+                  />
+                  <section id="showcase" className="showcase">
+                    <div className="section-title">
+                      <div>
+                        <h2>Project playground</h2>
+                        <p>Try a working example before you start a project.</p>
+                      </div>
+                      <a className="text-link" href="#projects" onClick={() => setSearch('')}>
+                        All projects →
+                      </a>
+                    </div>
+                    <div className="project-tabs" aria-label="Choose a project demo">
+                      {projects.map((p) => (
+                        <button
+                          key={p.id}
+                          aria-pressed={p.id === selected.id}
+                          className={p.id === selected.id ? 'selected' : ''}
+                          onClick={() => setSelected(p)}
+                        >
+                          <span aria-hidden="true">{p.icon}</span> {p.name}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="playground">
+                      <div className="playground-info">
+                        <div className="tags">
+                          <span>{selected.level}</span>
+                          <span>{selected.premium ? 'Premium project' : 'Free project'}</span>
+                        </div>
+                        <h3>{selected.name}</h3>
+                        <p>{selected.description}</p>
+                        <div className="skills">
+                          {selected.skills.map((s) => (
+                            <span key={s}>{s}</span>
+                          ))}
+                        </div>
+                        <p className="small">
+                          Try the interactive preview. Demo actions do not earn XP or credits.
+                        </p>
+                        <button
+                          className="primary"
+                          onClick={() =>
+                            document
+                              .querySelector<HTMLElement>(
+                                '#demo-panel input, #demo-panel textarea, #demo-panel button',
+                              )
+                              ?.focus()
+                          }
+                        >
+                          Try it yourself →
+                        </button>
+                        <a className="text-link" href={'#projects/' + selected.id}>
+                          Preview guided project →
+                        </a>
+                      </div>
+                      <div id="demo-panel" className="browser" tabIndex={-1}>
+                        <div className="browser-bar">
+                          <i />
+                          <i />
+                          <i />
+                          <span>{selected.name} / interactive preview</span>
+                        </div>
+                        <Demo key={selected.id} project={selected} />
+                      </div>
+                    </div>
+                  </section>
+
+                  {!account && (
+                    <section className="account-cta">
+                      <div>
+                        <span className="eyebrow">YOUR LEARNING JOURNEY</span>
+                        <h2>Build today. Pick up tomorrow.</h2>
+                        <p>
+                          A free account will keep your projects, XP, credits and learning streak together.
+                        </p>
+                        <ul className="benefits">
+                          <li>Verified progress</li>
+                          <li>Project badges</li>
+                          <li>XP and streaks</li>
+                          <li>Redeemable credits</li>
+                        </ul>
+                      </div>
+                      <div className="account-actions">
+                        <h3>Make it your own.</h3>
+                        <p>Explore the playground without an account.</p>
+                        <button className="primary" onClick={() => openAuth()}>
+                          Sign in
+                        </button>
+                        <button onClick={() => openAuth('register')}>Create an account</button>
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+              {['projects', 'premium', 'mine', 'saved', 'paths'].includes(page) &&
+                (!privatePages.includes(page) || account) &&
+                (serviceReady ? (
+                  <Catalog
+                    key={page}
+                    page={page}
+                    search={search}
+                    setSearch={setSearch}
+                    focusSlug={page === 'projects' ? sub : ''}
+                    onSignIn={(slug) => openAuth('login', slug)}
+                  />
+                ) : (
+                  <section className="pending">
+                    <h1>Project library</h1>
+                    <p role="status">Connecting to the project library…</p>
+                    <button onClick={() => setServiceAttempt((n) => n + 1)}>Retry connection</button>
+                  </section>
+                ))}
+              {page === 'quiz' && (
+                <DailyQuiz key={account?.id} signedIn={!!account} onSignIn={() => openAuth()} />
+              )}
+              {['redeem', 'earn', 'orders', 'credits'].includes(page) &&
+                (!privatePages.includes(page) || account) && (
+                  <RedeemPage page={page} account={account} onSignIn={() => openAuth()} />
+                )}
+              {page === 'rewards' && <RewardsPage account={account} onSignIn={() => openAuth()} />}
+              {page === 'subscriptions' && (
+                <Subscriptions key={account?.id ?? 'guest'} account={account} onSignIn={() => openAuth()} />
+              )}
+            </main>
+            <footer>
+              <div className="footer-grid">
+                <div>
+                  <Brand />
+                  <p>Practical learning for the next generation of developers.</p>
+                  <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
+                    Board N Byte ↗
+                  </a>
+                </div>
+                <div>
+                  <h3>Learn</h3>
+                  <a href="#projects">Project library</a>
+                  <a href="#quiz">Daily quiz</a>
+                  <a href="#rewards">XP &amp; badges</a>
+                  <a href="#redeem">Redeem credits</a>
+                </div>
+                <div>
+                  <h3>Explore</h3>
+                  <a href="#premium">Premium projects</a>
+                  <a href="#subscriptions">Subscriptions</a>
+                </div>
+                <div>
+                  <h3>Connect</h3>
+                  <a href="#help">Help &amp; support</a>
+                  <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
+                    Visit Board N Byte ↗
+                  </a>
+                </div>
+              </div>
+              <div className="footer-bottom">
+                © {new Date().getFullYear()} Board N Byte. All rights reserved.{' '}
+                <a href="https://harshbarnawa.in" target="_blank" rel="noopener noreferrer">
+                  Developed by Harsh Barnawa
+                </a>
+              </div>
+            </footer>
+          </div>
+          {showAuth && (
+            <div className="overlay" onClick={() => setShowAuth(false)}>
+              <section
+                className="auth-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="auth-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button className="close" autoFocus onClick={() => setShowAuth(false)} aria-label="Close">
+                  ×
+                </button>
+                <Brand />
+                <h2 id="auth-title">
+                  {authMode === 'register' ? 'Create your BNB account' : 'Sign in to BNB Learning'}
+                </h2>
+                {serviceReady ? (
+                  <AuthForm
+                    mode={authMode}
+                    onMode={() => setAuthMode((m) => (m === 'login' ? 'register' : 'login'))}
+                    onSuccess={(a) => {
+                      const destination = returnProject
+                        ? 'projects'
+                        : ['subscriptions', 'redeem', 'quiz'].includes(page)
+                          ? page
+                          : 'dashboard';
+                      history.replaceState(
+                        null,
+                        '',
+                        '/#' + destination + (returnProject ? '/' + returnProject : ''),
+                      );
+                      setSub(returnProject);
+                      setReturnProject('');
+                      setAccount(a);
+                      setShowAuth(false);
+                      setPage(destination);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <p>Connecting to the account service. Free hosting may need a moment to wake up.</p>
+                    <button onClick={() => setServiceAttempt((n) => n + 1)}>Retry connection</button>
+                    <button className="primary" onClick={() => setShowAuth(false)}>
+                      Continue exploring
+                    </button>
+                  </>
+                )}
+              </section>
+            </div>
+          )}
         </div>
-      )}
-    </div></WalletProvider>
+      </WalletProvider>
+    </SpaceProvider>
   );
 }
 createRoot(document.getElementById('root')!).render(<App />);

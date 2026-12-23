@@ -3,7 +3,7 @@ import {useEffect,useRef} from 'react';
 export type Activity={timezone:string;currentStreak:number;longestStreak:number;activeDays:number;todayCount:number;activeDaysLast365:number;verifiedLast365:number;startDate:string;endDate:string;days:{date:string;count:number}[]};
 type Achievement={id:string;title:string;description:string;target:number;value:number;progress:number;unlocked:boolean;icon:string};
 type ProjectBadge={id:string;title:string;slug:string;version:number;earnedAt:string};
-type ProjectProgress={enrollmentId:string;slug:string;title:string;version:number;totalTasks:number;verifiedTasks:number;completed:boolean;completedAt:string|null};
+export type ProjectProgress={difficulty:string;accessTier:string;nextTask?:string;enrollmentId:string;slug:string;title:string;version:number;totalTasks:number;verifiedTasks:number;completed:boolean;completedAt:string|null};
 export type Progress={enrollments:number;credits:number;xp:number;verifiedTasks:number;completedProjects:number;level:number;levelStartXp:number;nextLevelXp:number;xpInLevel:number;xpToNext:number;levelProgress:number;activity:Activity;achievements:Achievement[];projectBadges:ProjectBadge[];projects:ProjectProgress[]};
 const dateFormat=new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const monthFormat=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'});

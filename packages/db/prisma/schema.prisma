@@ -47,6 +47,8 @@ model EmailAction {
  @@unique([userId,kind])
 }
 model User {
+  preferences LearnerSettings?
+  library ProjectEntry[]
   ideas Idea[] @relation("author")
   reviews Idea[] @relation("reviewer")
  emailVerifiedAt DateTime?
@@ -86,6 +88,7 @@ model LearningModule {
   projects Project[]
 }
 model Project {
+  entries ProjectEntry[]
   id String @id @default(uuid())
   moduleId String
   module LearningModule @relation(fields:[moduleId],references:[id])
@@ -326,4 +329,35 @@ model Idea {
  reviewedAt DateTime?
  @@unique([userId,fingerprint])
  @@index([status,createdAt])
+}
+
+model LearnerSettings {
+  userId String @id
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  bio String @default("")
+  college String @default("")
+  location String @default("")
+  github String @default("")
+  linkedin String @default("")
+  website String @default("")
+  isPublic Boolean @default(false)
+  showActivity Boolean @default(false)
+  notifyCredits Boolean @default(true)
+  notifyProjects Boolean @default(true)
+  notifyDaily Boolean @default(true)
+  grid Boolean @default(false)
+  interest String @default("")
+  weeklyGoal Int @default(5)
+}
+
+model ProjectEntry {
+  userId String
+  projectId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  project Project @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  saved Boolean @default(false)
+  note String @default("")
+  featured Boolean @default(false)
+  visitedAt DateTime?
+  @@id([userId,projectId])
 }

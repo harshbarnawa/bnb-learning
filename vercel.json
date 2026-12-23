@@ -34,6 +34,7 @@
     {
       "source": "/api/v1/:path*",
       "destination": "https://bnb-learning-api-zwbe.onrender.com/api/v1/:path*"
-    }
+    },
+    { "source": "/u/:username", "destination": "/index.html" }
   ]
 }

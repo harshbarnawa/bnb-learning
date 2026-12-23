@@ -39,8 +39,7 @@ export function EmailNotice() {
     </section>
   );
 }
-export function AccountAction() {
-  const [route] = useState(() => location.hash);
+export function AccountAction({ route }: { route: string }) {
   const [status, set] = useState(''),
     [busy, wait] = useState(false),
     [done, finish] = useState(false);

@@ -4,7 +4,7 @@ const DAY_MS=86400000;
 const LEVEL_XP=250;
 type Completion={taskId:string;xp:number;verifiedAt:Date};
 type EnrollmentProgressInput={
- id:string;project:{slug:string;title:string};version:{number:number;phases:{tasks:{id:string}[]}[]};completions:Completion[];
+ id:string;project:{slug:string;title:string};version:{number:number;difficulty?:string;accessTier?:string;phases:{title?:string;tasks:{id:string;title?:string}[]}[]};completions:Completion[];
 };
 const dayKey=(date:Date)=>date.toISOString().slice(0,10);
 const dayNumber=(date:Date)=>Math.floor(date.getTime()/DAY_MS);
@@ -47,7 +47,7 @@ export function summarizeLearning(enrollments:EnrollmentProgressInput[],credits:
   const verified=[...unique.values()];all.push(...verified);
   const completed=tasks.length>0&&enrollment.version.phases.every(p=>p.tasks.length>0&&p.tasks.every(t=>unique.has(t.id)));
   const completedAt=completed?new Date(Math.max(...verified.map(v=>v.verifiedAt.getTime()))).toISOString():null;
-  return {enrollmentId:enrollment.id,slug:enrollment.project.slug,title:enrollment.project.title,version:enrollment.version.number,totalTasks:tasks.length,verifiedTasks:verified.length,completed,completedAt};
+  return {difficulty:enrollment.version.difficulty,accessTier:enrollment.version.accessTier,nextTask:tasks.find(t=>!unique.has(t.id))?.title,enrollmentId:enrollment.id,slug:enrollment.project.slug,title:enrollment.project.title,version:enrollment.version.number,totalTasks:tasks.length,verifiedTasks:verified.length,completed,completedAt};
  });
  const xp=all.reduce((sum,c)=>sum+c.xp,0);
  const activity=calculateActivity(all,now);
@@ -68,7 +68,7 @@ export function summarizeLearning(enrollments:EnrollmentProgressInput[],credits:
 // All progress is derived from private, server-written completion records; no client-supplied counters.
 export async function getLearningProgress(db:PrismaClient,userId:string,now=new Date()){
  const [enrollments,balance]=await db.$transaction([
-  db.enrollment.findMany({where:{userId},orderBy:{createdAt:'desc'},select:{id:true,project:{select:{slug:true,title:true}},version:{select:{number:true,phases:{select:{tasks:{select:{id:true}}}}}},completions:{select:{taskId:true,xp:true,verifiedAt:true}}}}),
+  db.enrollment.findMany({where:{userId},orderBy:{createdAt:'desc'},select:{id:true,project:{select:{slug:true,title:true}},version:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:"asc"},select:{title:true,tasks:{orderBy:{position:"asc"},select:{id:true,title:true}}}}}},completions:{select:{taskId:true,xp:true,verifiedAt:true}}}}),
   db.creditEvent.aggregate({where:{userId},_sum:{delta:true}})
  ],{isolationLevel:'RepeatableRead'});
  return summarizeLearning(enrollments,balance._sum.delta??0,now);

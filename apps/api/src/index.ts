@@ -1,3 +1,4 @@
+import {learnerSpace,settingsPatch} from './space.ts';
 import {importProject} from './cms.ts';
 import {resolveLab} from './lab-template.ts';
 import {wallet, publicQuiz, claimDaily} from './daily.ts';
@@ -89,7 +90,7 @@ const authLimit=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-7
 app.get('/api/v1/health',(_req,res)=>res.json({data:{status:'ok',service:'bnb-api',stage:'learning'}}));
 // Liveness does not depend on the datastore; readiness verifies the actual schema is reachable.
 app.get('/api/v1/ready',async(_req,res)=>{
- try{await db.$queryRaw`SELECT 1`;await db.learningModule.count();return res.json({data:{status:'ready',service:'bnb-api'}})}
+ try{await db.$queryRaw`SELECT 1`;await db.learningModule.count();await db.learnerSettings.findFirst({select:{userId:true}});return res.json({data:{status:'ready',service:'bnb-api'}})}
  catch{return fail(res,503,'DATABASE_UNAVAILABLE','Database is not ready. Try again shortly.')}
 });
 identity(app,db,rateLimit({windowMs:900000,limit:15}),current,newSession,passwordHash);
@@ -119,8 +120,37 @@ app.patch('/api/v1/profile',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
  const {name,username,phone,avatarUrl}=req.body??{};
  if(typeof name!=='string'||!name.trim()||name.trim().length>80||!userValid(username)||!(phone===null||typeof phone==='string'&&/^\+?[0-9 ()-]{7,24}$/.test(phone))||!validAvatar(avatarUrl))return fail(res,400,'INVALID_PROFILE','Check profile fields and use a PNG, JPEG or WebP image under 128 KB.');
- const updated=await db.user.update({where:{id:user.id},data:{name:name.trim(),username,phone,avatarUrl},select:profileSelect});
+ const extra=req.body.details===undefined?undefined:settingsPatch(req.body.details);
+ if(extra===null || (extra&&Object.keys(extra).some(k=>!['bio','college','location','github','linkedin','website'].includes(k))))return fail(res,400,'INVALID_DETAILS','Check lengths and use HTTPS links for GitHub, LinkedIn and your website.');
+ const updated=await db.user.update({where:{id:user.id},data:{name:name.trim(),username,phone,avatarUrl,...(extra?{preferences:{upsert:{create:extra,update:extra}}}:{})},select:profileSelect});
  return res.json({data:updated});
+});
+learnerSpace(app,db,current);
+app.get('/api/v1/space/sessions',async(req,res)=>{
+ const rows=await db.session.findMany({where:{userId:res.locals.learner,expiresAt:{gt:new Date()}},orderBy:{createdAt:'desc'}});
+ res.json({data:rows.map(({id,createdAt,expiresAt})=>({createdAt,expiresAt,current:id===hash(cookieToken(req)!)}))});
+});
+app.delete('/api/v1/space/sessions',async(req,res)=>{
+ const {count}=await db.session.deleteMany({where:{userId:res.locals.learner,id:{not:hash(cookieToken(req)!)}}});
+ res.json({data:{count}});
+});
+const passwordChangeLimit=rateLimit({
+ windowMs:15*60*1000,limit:5,keyGenerator:(_req,res)=>res.locals.learner,
+ handler:(_req,res)=>{fail(res,429,'RATE_LIMITED','Too many password change attempts. Try again later.')}
+});
+app.post('/api/v1/space/password',passwordChangeLimit,async(req,res)=>{
+ const id:string=res.locals.learner;
+ const {oldPassword,password}=req.body??{};
+ const user=await db.user.findUniqueOrThrow({where:{id},select:{passwordHash:true}});
+ if(!passwordValid(password)||typeof oldPassword!=='string'||oldPassword.length>128||!await matches(oldPassword,user.passwordHash))
+   return fail(res,400,'CHECK_PASSWORD','Check your current password and choose a 12–128 character password.');
+ const next=await passwordHash(password);
+ await db.$transaction(async tx=>{
+  await tx.user.update({where:{id,passwordHash:user.passwordHash},data:{passwordHash:next}});
+  await tx.session.deleteMany({where:{userId:id,id:{not:hash(cookieToken(req)!)}}});
+  await tx.emailAction.deleteMany({where:{userId:id,kind:'reset'}});
+ });
+ res.status(204).end();
 });
 app.get('/api/v1/dashboard',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -151,12 +181,15 @@ app.post('/api/v1/subscriptions/payments/:id/refresh',paymentLimit,async(req,res
  return res.json({data:await refreshCheckout(db,user.id,req.params.id)});
 });
 app.get('/api/v1/projects',async(_req,res)=>{
- const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,tasks:{select:{checker:true}}}}}}}});
+ const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,publishedAt:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,tasks:{select:{checker:true,xp:true,eligible:true}}}}}}}});
  const data=projects.map(({latestVersion,...project})=>{
   if(!latestVersion)return {...project,latestVersion:null};
   const phases=latestVersion.phases.map(({tasks,...phase})=>({...phase,_count:{tasks:tasks.length}}));
   const fullyVerifiable=phases.length>0&&latestVersion.phases.every(p=>p.tasks.length>0&&p.tasks.every(t=>hasStaticChecker(t.checker)||(hasRuntimeChecker(t.checker)&&runtimeEnabled())));
-  return {...project,latestVersion:{...latestVersion,phases,fullyVerifiable}};
+  const tasks=latestVersion.phases.flatMap(p=>p.tasks);
+  const xp=tasks.reduce((n,t)=>n+(t.eligible?t.xp:0),0);
+  const credits=fullyVerifiable?potentialCredits(latestVersion.difficulty,tasks.some(t=>t.eligible),latestVersion.accessTier):0;
+  return {...project,latestVersion:{...latestVersion,phases,fullyVerifiable,xp,credits}};
  });
  return res.json({data:data.sort((a,b)=>Number(b.slug==='portfolio')-Number(a.slug==='portfolio'))});
 });

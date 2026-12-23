@@ -170,7 +170,7 @@ export async function publishLabs(db) {
             "Unlock all Plus projects for 30 days. No automatic renewal. Limited launch stock.",
           active: true,
           stock: 5,
-          creditCost: 500,
+          creditCost: 200,
           revision: { increment: 1 },
         },
       });

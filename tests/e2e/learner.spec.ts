@@ -134,6 +134,7 @@ test('mobile dock stays visible, opens all links and keeps layout within viewpor
  const more=sidebar.getByRole('button',{name:'Open navigation menu'});
  await expect(page.locator('header').getByRole('button',{name:/Toggle (navigation|sidebar)/})).toHaveCount(0);
  await expect(sidebar.getByRole('link',{name:'Projects',exact:true})).toBeVisible();
+ await expect(sidebar.locator('[aria-current=page]')).toHaveCSS('box-shadow','none');
  await expect(more).toBeVisible();
  await more.click();
  await expect(sidebar.getByRole('button',{name:'Close navigation menu'})).toHaveAttribute('aria-expanded','true');
@@ -151,6 +152,7 @@ test('home example, persistent sidebar and project discovery work together',asyn
  await expect(page.getByRole('button',{name:'Toggle sidebar'})).toHaveCount(0);
  await expect(sidebar).toBeVisible();
  await expect(sidebar).toHaveCSS('width','76px');
+ await expect(sidebar.locator('[aria-current=page]')).toHaveCSS('box-shadow','none');
  const initial=await workspace.boundingBox();
  await sidebar.getByRole('link',{name:'Home',exact:true}).hover();
  await expect(sidebar).toHaveCSS('width','224px');

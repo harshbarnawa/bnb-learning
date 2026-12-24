@@ -1,13 +1,14 @@
 import {useSpace} from './space'
 import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
-import {Bell, CalendarCheck, CheckCircle2, Coins, X} from 'lucide-react';
+import {Bell, CalendarCheck, CheckCircle2, Coins, Flame, X} from 'lucide-react';
 import {api} from './api';
 import {eventLabel} from './rewards';
 import type {CreditEvent} from './rewards';
 import './daily.css';
 
-type Wallet = {day:string; balance:number; events:CreditEvent[]; checkedIn:boolean; quizDone:boolean};
+type QuizStreak = {current:number; longest:number; days:{date:string; done:boolean}[]};
+type Wallet = {day:string; balance:number; events:CreditEvent[]; checkedIn:boolean; quizDone:boolean; quizStreak?:QuizStreak};
 type Claim = {passed:boolean; score?:number; awarded:number; feedback?:string[]};
 type Quiz = {day:string; questions:{prompt:string; options:string[]}[]};
 const WalletContext = createContext<{wallet:Wallet|null; refresh:()=>void; failed:boolean}>({wallet:null,refresh:()=>{},failed:false});
@@ -18,14 +19,23 @@ export function WalletProvider({userId, children}:{userId?:string; children:Reac
   const [data,setData] = useState<{id:string; wallet:Wallet}|null>(null);
   const [failed,setFailed] = useState(false);
   const request = useRef(0);
+  const {reload} = useSpace();
   const refresh = useCallback(async () => {
     if (!userId) return;
     const id = ++request.current;
     try {
-      const wallet = await api<Wallet>('/credits/wallet');
+      let wallet = await api<Wallet>('/credits/wallet');
+      if (id !== request.current) return;
+      if (!wallet.checkedIn && document.visibilityState === 'visible') {
+        setData({id:userId,wallet});
+        await api<Claim>('/daily/checkin','POST',{day:wallet.day});
+        if (id !== request.current) return;
+        wallet = await api<Wallet>('/credits/wallet');
+        if (id === request.current) reload();
+      }
       if (id === request.current) {setData({id:userId,wallet});setFailed(false)}
     } catch {if (id === request.current) setFailed(true)}
-  }, [userId]);
+  }, [userId,reload]);
   useEffect(() => {
     setData(null);setFailed(false);
     if (!userId) return;
@@ -83,31 +93,57 @@ export function WalletNav({userId}:{userId:string}) {
       <div><strong>Credit notifications</strong><button aria-label="Close notifications" onClick={()=>setOpen(false)}><X size={16}/></button></div>
       {failed&&<button onClick={refresh}>Couldn’t sync. Retry</button>}
       {!wallet ? !failed&&<p>Loading…</p> : !events.length ? <p>No credit notifications to show.</p> :
-        <ul>{events.map(event=><li key={event.id}><Coin/><div>{eventLabel[event.kind]}<small>{new Date(event.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></div><b>+{event.delta}</b></li>)}</ul>}
+        <ul>{events.map(event=><li key={event.id}><Coin/><div>{event.kind==='CHECK_IN'?'Daily check-in completed!':eventLabel[event.kind]}<small>{new Date(event.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></div><b>+{event.delta}</b></li>)}</ul>}
       <a className="text-link" href="#credits" onClick={()=>setOpen(false)}>View credit history →</a>
+    </section>}
+  </div>;
+}
+
+export function QuizStreakNav() {
+  const {wallet,failed,refresh} = useWallet();
+  const streak = wallet?.quizStreak;
+  const [open,setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pinned = useRef(false);
+  function close(){pinned.current=false;setOpen(false)}
+  useEffect(()=>{
+    if(!open)return;
+    const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))close()};
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(root.current?.contains(document.activeElement))trigger.current?.focus();close()}};
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',escape);
+    window.addEventListener('hashchange',close);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);window.removeEventListener('hashchange',close)};
+  },[open]);
+  return <div className="quiz-streak-nav" ref={root}
+    onPointerEnter={e=>{if(e.pointerType==='mouse')setOpen(true)}}
+    onPointerLeave={()=>{if(!pinned.current&&!root.current?.contains(document.activeElement))close()}}
+    onBlur={e=>{if(!root.current?.contains(e.relatedTarget as Node))close()}}>
+    <button ref={trigger} className="flame quiz-streak-trigger" type="button" aria-label={'Quiz streak '+(streak?streak.current+' days':'loading')} aria-expanded={open}
+      onFocus={()=>setOpen(true)} onClick={()=>{if(pinned.current)close();else{pinned.current=true;setOpen(true)}}}>
+      <Flame size={19}/>{streak?.current??'–'}
+    </button>
+    {open&&<section className="quiz-streak-pop" aria-label="Quiz streak details">
+      <strong><Flame size={18}/> Daily quiz streak</strong>
+      {streak?<><div className="quiz-streak-stats"><div><b>{streak.current}</b><small>Current streak</small></div><div><b>{streak.longest}</b><small>Longest streak</small></div></div>
+        <div className="quiz-streak-week">{streak.days.map(d=><div key={d.date} title={d.date+(d.done?' · Completed':' · Not completed')} aria-label={d.date+(d.done?' completed':' not completed')}>
+          <small>{new Date(d.date+'T00:00:00Z').toLocaleDateString('en',{weekday:'narrow',timeZone:'UTC'})}</small>
+          <i className={d.done?'done':d.date===wallet?.day?'today':''}>{d.done?'✓':d.date.slice(-2)}</i></div>)}</div>
+        <p>{wallet?.quizDone?'Today’s quiz completed!':'Complete today’s quiz to extend your streak.'}</p>
+        <small>Resets at midnight IST</small></>:<p>{failed?'Couldn’t load streak.':'Loading quiz streak…'} {failed&&<button onClick={refresh}>Retry</button>}</p>}
+      <a className="primary" href="#quiz" onClick={close}>{wallet?.quizDone?'View daily quiz':'Play daily quiz'}</a>
     </section>}
   </div>;
 }
 
 export function DailyActions({onQuiz=false}:{onQuiz?:boolean}) {
   const {wallet,refresh,failed} = useWallet();
-  const [busy,setBusy] = useState(false);
-  const [message,setMessage] = useState('');
-  useEffect(()=>setMessage(''),[wallet?.day]);
-  async function checkIn(){
-    if(!wallet||busy||wallet.checkedIn) return;
-    setBusy(true);
-    try {
-      const result = await api<Claim>('/daily/checkin','POST',{day:wallet.day});
-      setMessage(result.awarded ? '+1 credit added' : 'Already checked in today.');
-    } catch(e){setMessage(failure(e))}
-    finally {refresh();setBusy(false)}
-  }
   if(!wallet) return failed?<button onClick={refresh}>Retry daily activities</button>:<p>Loading daily activities…</p>;
   return <section className="daily-strip">
     <CalendarCheck aria-hidden="true" size={24}/>
-    <div><strong>Daily check-in</strong><small role="status">{message || (wallet.checkedIn?'1 credit earned today':'Resets at midnight IST')}</small></div>
-    <button disabled={busy||wallet.checkedIn} onClick={checkIn}>{wallet.checkedIn?'✓ Checked in':busy?'Saving…':'Check in · +1'}</button>
+    <div><strong>{wallet.checkedIn?'Checked in today':'Automatic daily check-in'}</strong><small role="status">{wallet.checkedIn?'1 credit earned today':failed?'Couldn’t sync. Will retry automatically.':'Adding your daily credit…'}</small></div>
+    {failed&&!wallet.checkedIn&&<button onClick={refresh}>Retry sync</button>}
     {!onQuiz&&<a className="primary" href="#quiz">{wallet.quizDone?'✓ Quiz complete':'Daily quiz · +5'}</a>}
   </section>;
 }

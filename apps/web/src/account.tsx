@@ -398,7 +398,7 @@ export function RedeemPage({ page, account, onSignIn }: PageProps & { page: stri
           {account && <DailyActions />}
           <div className="earn-grid">
             {[
-              ['Daily check-in', '1', 'Open your dashboard and check in each day.', 'dashboard'],
+              ['Daily check-in', '1', 'Open BNB Learning while signed in to earn your daily credit automatically.', 'dashboard'],
               ['Daily quiz', '5', 'Answer all three questions correctly.', 'quiz'],
               ['Basic project', '1', 'Complete every verified task.', 'projects'],
               ['Intermediate project', '2', 'Finish a free intermediate project.', 'projects'],

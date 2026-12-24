@@ -43,7 +43,7 @@ function CheckCalendar() {
       </div>
       <div className="line streak">
         <Flame size={18} />
-        <b>{progress?.activity.currentStreak} day learning streak</b>
+        <b>{progress?.activity.currentStreak} day project streak</b>
       </div>
       <small>Based on tasks verified each day in UTC.</small>
     </div>

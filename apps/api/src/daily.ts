@@ -46,17 +46,40 @@ const amounts = {checkin: 1, quiz: 5};
 type Activity = keyof typeof amounts;
 const key = (kind: Activity, day: string) => 'daily:' + kind + ':' + day;
 
+// Quiz streaks use awarded quiz days only, never check-ins or project activity.
+export function quizStreak(sourceKeys: string[], day: string) {
+  const today = Date.parse(day) / 86400000;
+  const dates = [...new Set(sourceKeys.filter(k => /^daily:quiz:\d{4}-\d{2}-\d{2}$/.test(k))
+    .map(k => Date.parse(k.slice(11)) / 86400000)
+    .filter(n => Number.isFinite(n) && n <= today))].sort((a,b) => a-b);
+  const completed = new Set(dates);
+  let longest = 0, run = 0, previous = -Infinity;
+  for (const date of dates) {
+    run = date === previous + 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    previous = date;
+  }
+  const current = previous >= today - 1 ? run : 0;
+  const days = Array.from({length:7}, (_,i) => {
+    const date = today - 6 + i;
+    return {date:new Date(date * 86400000).toISOString().slice(0,10), done:completed.has(date)};
+  });
+  return {current,longest,days};
+}
+
 export async function wallet(db: PrismaClient, userId: string) {
   const day = indiaDay(new Date());
-  const [sum, today, events] = await db.$transaction(async tx => Promise.all([
+  const [sum, today, events, quizzes] = await db.$transaction(async tx => Promise.all([
     tx.creditEvent.aggregate({where:{userId}, _sum:{delta:true}}),
     tx.creditEvent.findMany({where:{userId, sourceKey:{in:[key('checkin',day),key('quiz',day)]}},select:{sourceKey:true}}),
-    creditHistory(tx, userId, true)
+    creditHistory(tx, userId, true),
+    tx.creditEvent.findMany({where:{userId,sourceKey:{startsWith:'daily:quiz:'},delta:amounts.quiz},select:{sourceKey:true}})
   ]), {isolationLevel:'RepeatableRead'});
   return {
     day, balance: sum._sum.delta ?? 0, events,
     checkedIn: today.some(e => e.sourceKey === key('checkin',day)),
-    quizDone: today.some(e => e.sourceKey === key('quiz',day))
+    quizDone: today.some(e => e.sourceKey === key('quiz',day)),
+    quizStreak: quizStreak(quizzes.map(e => e.sourceKey),day)
   };
 }
 

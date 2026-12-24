@@ -20,8 +20,15 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await dialog.getByRole('button',{name:'Create account',exact:true}).click();
  expect((await registerResponse).status(),'registration must return HTTP 201').toBe(201);
  await expect(page.getByRole('heading',{name:'Welcome, Browser Learner.'})).toBeVisible();
- await page.getByRole('button',{name:'Check in · +1'}).click();
+ await expect(page.getByText('Checked in today',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Check in · +1'})).toHaveCount(0);
  await expect(page.locator('.wallet-balance')).toContainText('1');
+ await page.reload();
+ await expect(page.locator('.wallet-balance')).toContainText('1');
+ const streak=page.getByRole('button',{name:'Quiz streak 0 days'});
+ await streak.hover();
+ await expect(page.getByLabel('Quiz streak details')).toContainText('Complete today’s quiz');
+ await page.keyboard.press('Escape');
  await sidebar.getByRole('link',{name:'Daily quiz'}).click();
  for(const [index,question] of dailySet().questions.entries()){
   await page.locator('.daily-form fieldset').nth(index).getByRole('radio').nth(question[2]).check();
@@ -29,6 +36,10 @@ test('student browser journey keeps private routes, proof and premium gates hone
  await page.getByRole('button',{name:'Submit answers'}).click();
  await expect(page.getByRole('heading',{name:'Daily quiz complete'})).toBeVisible();
  await expect(page.locator('.wallet-balance')).toContainText('6');
+ await expect(page.getByRole('button',{name:'Quiz streak 1 days'})).toBeVisible();
+ await page.getByRole('button',{name:'Quiz streak 1 days'}).click();
+ await expect(page.getByLabel('Quiz streak details')).toContainText('Today’s quiz completed!');
+ await page.keyboard.press('Escape');
  await page.setViewportSize({width:360,height:800});
  await page.getByRole('button',{name:'Credit notifications, unread'}).click();
  await expect(page.locator('.wallet-pop li')).toHaveCount(2);

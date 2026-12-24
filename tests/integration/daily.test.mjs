@@ -36,9 +36,11 @@ test('daily awards, admin-only import and all seeded project roadmaps',async()=>
   for(const [kind,amount] of [['checkin',1],['quiz',5]]){
    const post=()=>api('/daily/'+kind,{day,answers,credits:500});
    assert.deepEqual((await Promise.all([post(),post()])).map(r=>r.awarded).sort(),[0,amount]);
+   assert.equal((await wallet()).quizStreak.current,kind==='quiz'?1:0);
+   assert.equal((await api('/dashboard')).activity.todayCount,0);
   }
   const w=await wallet();
-  assert.equal(w.balance,6);assert.ok(w.checkedIn&&w.quizDone);
+  assert.equal(w.balance,6);assert.equal(w.quizStreak.longest,1);assert.equal(w.quizStreak.days.at(-1).done,true);assert.ok(w.checkedIn&&w.quizDone);
   assert.deepEqual(w.events.map(e=>e.kind).sort(),['CHECK_IN','QUIZ']);
   const url='/admin/projects/import';
   const project=JSON.parse(await readFile(new URL('../../apps/web/public/project-template.json',import.meta.url)));

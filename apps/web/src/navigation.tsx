@@ -13,8 +13,8 @@ import {
   ShieldCheck,
   CircleHelp,
   Crown,
-  Flame,
 } from 'lucide-react';
+import { QuizStreakNav } from './daily';
 import { Avatar } from './account';
 import { useSpace } from './space';
 import { titleCase } from './projects';
@@ -36,7 +36,7 @@ const menu = [
   ['admin', 'Admin dashboard', ShieldCheck],
 ] as const;
 export function AccountMenu({ logout }: { logout: () => void }) {
-  const { account, member, progress } = useSpace();
+  const { account, member } = useSpace();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
@@ -71,18 +71,7 @@ export function AccountMenu({ logout }: { logout: () => void }) {
   if (!account) return null;
   return (
     <>
-      <a
-        className="flame"
-        href="#dashboard"
-        aria-label={'Learning streak ' + (progress?.activity.currentStreak ?? 0) + ' days'}
-      >
-        <Flame size={19} />
-        {progress?.activity.currentStreak ?? '–'}
-        <span>
-          {progress?.activity.todayCount ? 'Streak extended today' : 'Verify a task to grow your streak'} ·
-          UTC
-        </span>
-      </a>
+      <QuizStreakNav />
       <div
         className="account-menu"
         ref={root}

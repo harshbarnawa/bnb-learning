@@ -127,24 +127,47 @@ test('admin browser shows curriculum and rejects an incomplete draft',async({pag
  await expect(page.getByRole('button',{name:'Publish curriculum'})).toBeDisabled();
  await expect(page.getByText('Add at least one phase.')).toBeVisible();
 });
-test('mobile menu keeps navigation usable and layout within viewport',async({page})=>{
+test('mobile dock stays visible, opens all links and keeps layout within viewport',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
- const toggle=page.getByRole('button',{name:'Toggle navigation'});
- await expect(toggle).toBeVisible();
- await toggle.click();
- await expect(toggle).toHaveAttribute('aria-expanded','true');
- await page.getByRole('complementary',{name:'Main navigation'}).getByRole('link',{name:'Projects',exact:true}).click();
+ const sidebar=page.getByRole('complementary',{name:'Main navigation'});
+ const more=sidebar.getByRole('button',{name:'Open navigation menu'});
+ await expect(page.locator('header').getByRole('button',{name:/Toggle (navigation|sidebar)/})).toHaveCount(0);
+ await expect(sidebar.getByRole('link',{name:'Projects',exact:true})).toBeVisible();
+ await expect(more).toBeVisible();
+ await more.click();
+ await expect(sidebar.getByRole('button',{name:'Close navigation menu'})).toHaveAttribute('aria-expanded','true');
+ await sidebar.getByRole('link',{name:'Plans & pricing'}).click();
+ await expect(more).toBeVisible();
+ await sidebar.getByRole('link',{name:'Projects',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Project library'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(392);
 });
 
-test('home example, sidebar and project discovery work together',async({page})=>{
+test('home example, persistent sidebar and project discovery work together',async({page})=>{
  await page.goto('/');
+ const sidebar=page.getByRole('complementary',{name:'Main navigation'});
+ const workspace=page.locator('.workspace');
+ await expect(page.getByRole('button',{name:'Toggle sidebar'})).toHaveCount(0);
+ await expect(sidebar).toBeVisible();
+ await expect(sidebar).toHaveCSS('width','76px');
+ const initial=await workspace.boundingBox();
+ await sidebar.getByRole('link',{name:'Home',exact:true}).hover();
+ await expect(sidebar).toHaveCSS('width','224px');
+ expect((await workspace.boundingBox())?.x).toBe(initial?.x);
+ await page.locator('main').hover();
+ await expect(sidebar).toHaveCSS('width','76px');
+ await sidebar.getByRole('button',{name:'Pin sidebar'}).click();
+ await expect(sidebar).toHaveCSS('width','224px');
+ await expect(workspace).toHaveCSS('margin-left','224px');
+ await sidebar.getByRole('button',{name:'Unpin sidebar'}).click();
+ await page.locator('main').hover();
+ await expect(sidebar).toHaveCSS('width','76px');
+ await expect(workspace).toHaveCSS('margin-left','76px');
+ await expect(page.locator('.site-footer')).toHaveCSS('background-color','rgb(255, 255, 255)');
+ await expect(page.getByRole('link',{name:'Developed by Harsh Barnawa'})).toHaveAttribute('href','https://harshbarnawa.in');
  await page.getByRole('button',{name:'Increase count'}).click();
  await expect(page.getByLabel('Counter value')).toHaveText('1');
- await page.getByRole('button',{name:'Toggle sidebar'}).click();
- await expect(page.getByRole('complementary')).toBeHidden();
  await page.getByRole('button',{name:/React basics/}).click();
  await page.getByLabel('Filter levels').selectOption('BASIC');
  await page.locator('article.project-card').getByRole('button',{name:'Start project'}).click();

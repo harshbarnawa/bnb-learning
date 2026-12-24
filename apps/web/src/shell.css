@@ -1,0 +1,248 @@
+/* Persistent BNB navigation, with a non-shifting hover rail on desktop. */
+.app-shell {
+  --rail-size: 76px;
+  --rail-expanded: 224px;
+  --header-height: 56px;
+  --dock-height: 58px;
+}
+.app-shell .topbar {
+  height: var(--header-height);
+  gap: 15px;
+  padding: 0 22px 0 17px;
+}
+.app-shell .topbar .brand {
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 520;
+  letter-spacing: -.025em;
+  color: #33443e;
+  flex: none;
+}
+.app-shell .topbar .brand img {
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  padding: 0;
+  background: transparent;
+}
+.app-shell .topbar .brand > span {display: inline;}
+.app-shell .topbar .search {max-width: 350px;}
+.app-shell .topbar .search input {
+  height: 34px;
+  font-size: 13px;
+  padding-block: 6px;
+}
+.app-shell .topbar .search button {padding: 4px 8px;}
+.app-shell .topbar .wallet-balance {padding: 4px 8px; font-size: 13px;}
+.app-shell .topbar .bnb-coin {width: 22px; height: 22px;}
+.app-shell .topbar .upgrade {padding: 7px 10px; font-size: 12px;}
+.app-shell .topbar .sign-in {min-height: 34px; padding: 6px 13px; font-size: 13px;}
+.app-shell .workspace {
+  margin-left: var(--rail-size);
+  min-height: calc(100dvh - var(--header-height));
+  min-width: 0;
+}
+.app-shell .sidebar {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  bottom: 0;
+  display: flex;
+  width: var(--rail-size);
+  padding: 8px 4px 6px;
+  background: #fff;
+  overflow: hidden;
+  z-index: 9;
+  transition: width 180ms ease, box-shadow 180ms ease;
+}
+.sidebar-nav {
+  min-height: 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d5dfda transparent;
+}
+.app-shell .sidebar .nav-group + .nav-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #edf1ee;
+}
+.app-shell .sidebar .nav-heading {
+  margin: 4px 0;
+  padding: 0 1px;
+  font-size: 8px;
+  line-height: 13px;
+  letter-spacing: .025em;
+  font-weight: 650;
+  white-space: nowrap;
+  text-align: center;
+  color: #687a71;
+}
+.app-shell .sidebar nav {gap: 2px;}
+.app-shell .sidebar .rail-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 48px;
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 530;
+  font-size: 11px;
+  line-height: 1.15;
+  color: #4d6057;
+  background: transparent;
+}
+.app-shell .sidebar .rail-item:hover {background: #f1f6f3; filter: none;}
+.app-shell .sidebar .rail-item.active {
+  background: #e4f7ef;
+  color: #08684e;
+  font-weight: 650;
+  box-shadow: inset 3px 0 #16b98a;
+}
+.app-shell .sidebar .rail-item.plans-link {color: #89500b; background: #fff6e3;}
+.sidebar .rail-label {font-size: 10px; white-space: nowrap;}
+.sidebar .rail-full {display: none; white-space: nowrap;}
+.app-shell .sidebar .sidebar-bottom {margin-top: 6px; padding-top: 6px;}
+.rail-controls {flex: none; border-top: 1px solid #e8eeeb; padding-top: 5px;}
+.app-shell .sidebar .rail-pin {height: 41px;}
+.app-shell .sidebar .mobile-more {display: none;}
+
+/* A pinned rail reserves space; a hover/focus expansion floats over the page. */
+@media (min-width: 761px) {
+  .app-shell.sidebar-pinned .workspace {margin-left: var(--rail-expanded);}
+  .app-shell.sidebar-pinned .sidebar,
+  .app-shell .sidebar:has(:focus-visible) {
+    width: var(--rail-expanded);
+    padding-inline: 10px;
+    box-shadow: 9px 0 27px #203b2f18;
+  }
+  .app-shell.sidebar-pinned .sidebar {box-shadow: none;}
+  .app-shell.sidebar-pinned .sidebar .rail-item,
+  .app-shell .sidebar:has(:focus-visible) .rail-item {
+    flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 12px; font-size: 13px;
+  }
+  .app-shell.sidebar-pinned .sidebar .rail-label,
+  .app-shell .sidebar:has(:focus-visible) .rail-label {display: none;}
+  .app-shell.sidebar-pinned .sidebar .rail-full,
+  .app-shell .sidebar:has(:focus-visible) .rail-full {display: inline;}
+  .app-shell.sidebar-pinned .sidebar .nav-heading,
+  .app-shell .sidebar:has(:focus-visible) .nav-heading {
+    text-align: left; padding-inline: 12px; font-size: 9px;
+  }
+}
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .app-shell .sidebar:hover {
+    width: var(--rail-expanded); padding-inline: 10px; box-shadow: 9px 0 27px #203b2f18;
+  }
+  .app-shell .sidebar:hover .rail-item {
+    flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 12px; font-size: 13px;
+  }
+  .app-shell .sidebar:hover .rail-label {display: none;}
+  .app-shell .sidebar:hover .rail-full {display: inline;}
+  .app-shell .sidebar:hover .nav-heading {text-align: left; padding-inline: 12px; font-size: 9px;}
+  .app-shell.sidebar-pinned .sidebar:hover {box-shadow: none;}
+}
+.app-shell .brand-dot {color: #16b98a;}
+/* Compact footer: retains navigation, support and attribution. */
+.app-shell .site-footer {
+  border-top: 1px solid #e5ebe7;
+  background: #fff;
+  color: #697970;
+  padding: 14px clamp(16px, 3vw, 40px);
+  text-align: right;
+  font-size: 12px;
+}
+.site-footer .footer-links,
+.site-footer .footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 15px;
+}
+.site-footer .footer-bottom {
+  border: 0;
+  padding: 0;
+  margin-top: 9px;
+  color: #68766e;
+  font-size: 11px;
+}
+.site-footer .footer-links a,
+.site-footer .footer-bottom a {color: #68766e; text-decoration: none;}
+.site-footer .footer-links a:hover,
+.site-footer .footer-bottom a:hover {color: #087f61; text-decoration: underline; text-underline-offset: 3px;}
+@media (max-width: 1050px) {
+  .app-shell .topbar {gap: 9px; padding-inline: 12px;}
+}
+@media (max-width: 760px) {
+  /* Keep navigation always present on phones without making pages too narrow. */
+  .app-shell .topbar {gap: 8px; padding-inline: 12px;}
+  .app-shell .topbar .brand {font-size: 13px; gap: 5px;}
+  .app-shell .topbar .brand img {width: 34px; height: 34px;}
+  .app-shell .workspace {
+    margin-left: 0;
+    padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .sidebar {
+    top: auto; bottom: 0; left: 0; right: 0; width: 100%;
+    min-height: var(--dock-height);
+    border-right: 0; border-top: 1px solid #dce6e0;
+    padding: 3px 8px env(safe-area-inset-bottom, 0px);
+    z-index: 11;
+    box-shadow: 0 -3px 20px #344f3c12;
+    transition: none;
+  }
+  .app-shell .sidebar:not(.open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 60px;
+    align-items: center;
+  }
+  .sidebar:not(.open) .sidebar-nav {overflow: hidden;}
+  .sidebar:not(.open) .nav-group:not(:first-child),
+  .sidebar:not(.open) .nav-heading,
+  .sidebar:not(.open) .sidebar-bottom,
+  .sidebar:not(.open) .rail-item:not([data-compact]):not(.mobile-more) {display: none;}
+  .app-shell .sidebar:not(.open) .nav-group nav {
+    display: flex;
+    gap: 3px;
+  }
+  .app-shell .sidebar:not(.open) nav .rail-item[data-compact] {flex: 1; min-width: 0;}
+  .app-shell .sidebar:not(.open) .rail-item.active {box-shadow: inset 0 2px #16b98a;}
+  .app-shell .sidebar .rail-pin {display: none;}
+  .app-shell .sidebar .mobile-more {display: flex; font-size: 10px;}
+  .app-shell .sidebar .rail-controls {border: 0; padding: 0;}
+  .app-shell .sidebar.open {
+    max-height: min(76dvh, 600px);
+    padding: 12px 12px max(6px, env(safe-area-inset-bottom, 0px));
+    border-radius: 14px 14px 0 0;
+  }
+  .app-shell .sidebar.open .rail-item {
+    flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 12px;
+    font-size: 13px; height: 42px;
+  }
+  .app-shell .sidebar.open .rail-label {display: none;}
+  .app-shell .sidebar.open .rail-full {display: inline;}
+  .app-shell .sidebar.open .nav-heading {text-align: left; padding-inline: 12px; font-size: 10px;}
+  .app-shell .sidebar.open .rail-controls {border-top: 1px solid #e8eeeb; margin-top: 6px; padding-top: 6px;}
+  .app-shell .sidebar.open .mobile-more {justify-content: center;}
+  .app-shell .scrim {inset: var(--header-height) 0 0; z-index: 10;}
+  .app-shell .site-footer {text-align: center; padding: 13px 15px;}
+  .site-footer .footer-links, .site-footer .footer-bottom {justify-content: center; gap: 7px 12px;}
+  .app-shell .assistant-wrap.expanded {bottom: calc(var(--dock-height) + 8px);}
+}
+@media (max-width: 420px) {
+  .app-shell .topbar {padding-inline: 8px; gap: 6px;}
+  .app-shell .topbar .brand {gap: 4px; font-size: 11.5px;}
+  .app-shell .topbar .brand img {width: 31px; height: 31px;}
+  .app-shell .topbar .wallet-balance {padding: 4px 5px; font-size: 12px;}
+  .app-shell .topbar .wallet-bell {padding: 5px;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .sidebar {transition: none;}
+}

@@ -25,6 +25,8 @@ import {
   Settings,
   ShieldCheck,
   Menu,
+  Pin,
+  PinOff,
   Search,
   LogOut,
 } from 'lucide-react';
@@ -59,6 +61,7 @@ import { AdminDashboard } from './admin';
 import { Subscriptions } from './subscriptions';
 import { ApiError } from './api';
 import './studio.css';
+import './shell.css';
 
 const projects = [
   {
@@ -114,21 +117,21 @@ const projects = [
 ] as const;
 type Project = (typeof projects)[number];
 const nav = [
-  { id: 'home', label: 'Home', group: 'Learn' },
-  { id: 'dashboard', label: 'Dashboard', group: 'Learn' },
-  { id: 'projects', label: 'Projects', group: 'Learn' },
-  { id: 'paths', label: 'Learning paths', group: 'Learn' },
-  { id: 'quiz', label: 'Daily quiz', group: 'Learn' },
-  { id: 'mine', label: 'My projects', group: 'My space' },
-  { id: 'saved', label: 'Saved projects', group: 'My space' },
-  { id: 'notes', label: 'My notes', group: 'My space' },
-  { id: 'rewards', label: 'XP & badges', group: 'Rewards' },
-  { id: 'earn', label: 'Earn credits', group: 'Rewards' },
-  { id: 'redeem', label: 'Redeem store', group: 'Rewards' },
-  { id: 'settings', label: 'Settings', group: 'Account' },
-  { id: 'admin', label: 'Admin dashboard', group: 'Account' },
-  { id: 'premium', label: 'Premium projects', group: 'Premium' },
-  { id: 'subscriptions', label: 'Plans & pricing', group: 'Premium' },
+  { id: 'home', label: 'Home', group: 'Learn', short: 'Home' },
+  { id: 'dashboard', label: 'Dashboard', group: 'Learn', short: 'Dashboard' },
+  { id: 'projects', label: 'Projects', group: 'Learn', short: 'Projects' },
+  { id: 'paths', label: 'Learning paths', group: 'Learn', short: 'Paths' },
+  { id: 'quiz', label: 'Daily quiz', group: 'Learn', short: 'Quiz' },
+  { id: 'mine', label: 'My projects', group: 'My space', short: 'My projects' },
+  { id: 'saved', label: 'Saved projects', group: 'My space', short: 'Saved' },
+  { id: 'notes', label: 'My notes', group: 'My space', short: 'Notes' },
+  { id: 'rewards', label: 'XP & badges', group: 'Rewards', short: 'Badges' },
+  { id: 'earn', label: 'Earn credits', group: 'Rewards', short: 'Earn' },
+  { id: 'redeem', label: 'Redeem store', group: 'Rewards', short: 'Redeem' },
+  { id: 'settings', label: 'Settings', group: 'Account', short: 'Settings' },
+  { id: 'admin', label: 'Admin dashboard', group: 'Account', short: 'Admin' },
+  { id: 'premium', label: 'Premium projects', group: 'Premium', short: 'Premium' },
+  { id: 'subscriptions', label: 'Plans & pricing', group: 'Premium', short: 'Plans' },
 ] as const;
 const extra = ['profile', 'help', 'orders', 'credits', 'public'] as const;
 type Page = (typeof nav)[number]['id'] | (typeof extra)[number] | 'learning';
@@ -160,7 +163,7 @@ function pageFromHash(): Page {
 }
 function Brand() {
   return (
-    <a href="#home" className="brand">
+    <a href="#home" className="brand" aria-label="BNB Learning home">
       <img src="/brand.svg" alt="BNB" />
       <span>
         Learning<span className="brand-dot">.</span>
@@ -300,7 +303,7 @@ function Demo({ project }: { project: Project }) {
   );
 }
 function App() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
   const [page, setPage] = useState<Page>(pageFromHash);
   const [sub, setSub] = useState(() => location.hash.split('/')[1] || '');
   const [learningId, setLearningId] = useState(learningIdFromHash);
@@ -403,24 +406,8 @@ function App() {
   return (
     <SpaceProvider key={account?.id || 'guest'} account={account}>
       <WalletProvider userId={account?.id}>
-        <div className={collapsed ? 'collapsed' : ''}>
+        <div className={'app-shell' + (sidebarPinned ? ' sidebar-pinned' : '')}>
           <header className="topbar">
-            <button
-              className="collapse"
-              aria-label="Toggle sidebar"
-              aria-expanded={!collapsed}
-              onClick={() => setCollapsed((c) => !c)}
-            >
-              <Menu size={21} />
-            </button>
-            <button
-              className="mobile-toggle"
-              aria-expanded={mobile}
-              aria-label="Toggle navigation"
-              onClick={() => setMobile((v) => !v)}
-            >
-              <Menu size={21} />
-            </button>
             <Brand />
             {!['projects', 'mine', 'saved', 'paths', 'premium'].includes(page) ? (
               <form
@@ -457,57 +444,88 @@ function App() {
           )}
           <aside
             onClick={(e) => {
-              if ((e.target as Element).closest('a,button')) setMobile(false);
+              if ((e.target as Element).closest('a,.sidebar-bottom button')) setMobile(false);
             }}
             className={mobile ? 'sidebar open' : 'sidebar'}
+            id="main-navigation"
             aria-label="Main navigation"
           >
-            {['Learn', 'My space', 'Rewards', 'Account', 'Premium'].map((group) => {
-              const links = nav.filter(
-                (n) =>
-                  n.group === group &&
-                  (!!account || !privatePages.includes(n.id)) &&
-                  (n.id !== 'admin' || account?.role === 'ADMIN'),
-              );
-              return (
-                !!links.length && (
-                  <div className={'nav-group ' + (group === 'Premium' ? 'nav-end' : '')} key={group}>
-                    <p className="nav-heading">{group.toUpperCase()}</p>
-                    <nav>
-                      {links.map((n) => {
-                        const Icon = n.id === 'subscriptions' ? Crown : icons[n.id];
-                        const current =
-                          page === n.id ||
-                          (page === 'learning' && n.id === 'mine') ||
-                          (['orders', 'credits'].includes(page) && n.id === 'redeem');
-                        return (
-                          <a
-                            key={n.id}
-                            href={'#' + n.id}
-                            aria-current={current ? 'page' : undefined}
-                            className={
-                              (current ? 'active ' : '') + (n.id === 'subscriptions' ? 'plans-link' : '')
-                            }
-                            onClick={() => setSearch('')}
-                          >
-                            <Icon size={17} />
-                            {n.label}
-                          </a>
-                        );
-                      })}
-                    </nav>
-                  </div>
-                )
-              );
-            })}
-            {account && (
-              <div className="sidebar-bottom">
-                <button onClick={logout}>
-                  <LogOut size={17} />
-                  Sign out
-                </button>
-              </div>
-            )}
+            <div className="sidebar-nav" id="sidebar-links">
+              {['Learn', 'My space', 'Rewards', 'Account', 'Premium'].map((group) => {
+                const links = nav.filter(
+                  (n) =>
+                    n.group === group &&
+                    (!!account || !privatePages.includes(n.id)) &&
+                    (n.id !== 'admin' || account?.role === 'ADMIN'),
+                );
+                return (
+                  !!links.length && (
+                    <div className={'nav-group ' + (group === 'Premium' ? 'nav-end' : '')} key={group}>
+                      <p className="nav-heading">{group.toUpperCase()}</p>
+                      <nav>
+                        {links.map((n) => {
+                          const Icon = n.id === 'subscriptions' ? Crown : icons[n.id];
+                          const current =
+                            page === n.id ||
+                            (page === 'learning' && n.id === 'mine') ||
+                            (['orders', 'credits'].includes(page) && n.id === 'redeem');
+                          return (
+                            <a
+                              key={n.id}
+                              href={'#' + n.id}
+                              aria-current={current ? 'page' : undefined}
+                              aria-label={n.label}
+                              data-compact={['home', 'dashboard', 'projects', 'quiz'].includes(n.id) || undefined}
+                              className={
+                                'rail-item ' + (current ? 'active ' : '') + (n.id === 'subscriptions' ? 'plans-link' : '')
+                              }
+                              onClick={() => setSearch('')}
+                            >
+                              <Icon size={19} aria-hidden="true" />
+                              <span className="rail-label" aria-hidden="true">{n.short}</span>
+                              <span className="rail-full">{n.label}</span>
+                            </a>
+                          );
+                        })}
+                      </nav>
+                    </div>
+                  )
+                );
+              })}
+              {account && (
+                <div className="sidebar-bottom">
+                  <button className="rail-item" onClick={logout} aria-label="Sign out">
+                    <LogOut size={19} aria-hidden="true" />
+                    <span className="rail-label" aria-hidden="true">Sign out</span>
+                    <span className="rail-full">Sign out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="rail-controls">
+              <button
+                type="button"
+                className="rail-item rail-pin"
+                aria-label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
+                aria-pressed={sidebarPinned}
+                onClick={() => setSidebarPinned((value) => !value)}
+              >
+                {sidebarPinned ? <PinOff size={17} /> : <Pin size={17} />}
+                <span className="rail-label" aria-hidden="true">{sidebarPinned ? 'Unpin' : 'Pin'}</span>
+                <span className="rail-full">{sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}</span>
+              </button>
+              <button
+                type="button"
+                className="rail-item mobile-more"
+                aria-label={mobile ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobile}
+                aria-controls="sidebar-links"
+                onClick={() => setMobile((value) => !value)}
+              >
+                <Menu size={20} aria-hidden="true" />
+                <span>{mobile ? 'Close menu' : 'More'}</span>
+              </button>
+            </div>
           </aside>
           <div className="workspace">
             <main className={'page-' + page}>
@@ -671,37 +689,21 @@ function App() {
                 <Subscriptions key={account?.id ?? 'guest'} account={account} onSignIn={() => openAuth()} />
               )}
             </main>
-            <footer>
-              <div className="footer-grid">
-                <div>
-                  <Brand />
-                  <p>Practical learning for the next generation of developers.</p>
-                  <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
-                    Board N Byte ↗
-                  </a>
-                </div>
-                <div>
-                  <h3>Learn</h3>
-                  <a href="#projects">Project library</a>
-                  <a href="#quiz">Daily quiz</a>
-                  <a href="#rewards">XP &amp; badges</a>
-                  <a href="#redeem">Redeem credits</a>
-                </div>
-                <div>
-                  <h3>Explore</h3>
-                  <a href="#premium">Premium projects</a>
-                  <a href="#subscriptions">Subscriptions</a>
-                </div>
-                <div>
-                  <h3>Connect</h3>
-                  <a href="#help">Help &amp; support</a>
-                  <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
-                    Visit Board N Byte ↗
-                  </a>
-                </div>
-              </div>
+            <footer className="site-footer">
+              <nav className="footer-links" aria-label="Footer navigation">
+                <a href="#projects">Project library</a>
+                <a href="#quiz">Daily quiz</a>
+                <a href="#rewards">XP &amp; badges</a>
+                <a href="#redeem">Redeem credits</a>
+                <a href="#premium">Premium projects</a>
+                <a href="#subscriptions">Subscriptions</a>
+                <a href="#help">Help &amp; support</a>
+                <a href="https://boardnbyte.vercel.app/" target="_blank" rel="noreferrer">
+                  Board N Byte ↗
+                </a>
+              </nav>
               <div className="footer-bottom">
-                © {new Date().getFullYear()} Board N Byte. All rights reserved.{' '}
+                <span>© {new Date().getFullYear()} Board N Byte. All rights reserved.</span>
                 <a href="https://harshbarnawa.in" target="_blank" rel="noopener noreferrer">
                   Developed by Harsh Barnawa
                 </a>

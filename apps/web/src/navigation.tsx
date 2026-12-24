@@ -41,7 +41,8 @@ export function AccountMenu({ logout }: { logout: () => void }) {
   const root = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
     timer = useRef<number>(undefined),
-    pinned = useRef(false);
+    pinned = useRef(false),
+    hoverDismissed = useRef(false);
   const clear = () => window.clearTimeout(timer.current);
   function close() {
     clear();
@@ -53,7 +54,8 @@ export function AccountMenu({ logout }: { logout: () => void }) {
       if (!root.current?.contains(e.target as Node)) close();
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && open) {
+      if (e.key === 'Escape' && trigger.current?.getAttribute('aria-expanded') === 'true') {
+        hoverDismissed.current = true;
         close();
         trigger.current?.focus();
       }
@@ -67,7 +69,7 @@ export function AccountMenu({ logout }: { logout: () => void }) {
       document.removeEventListener('keydown', escape);
       window.removeEventListener('hashchange', close);
     };
-  }, [open]);
+  }, []);
   if (!account) return null;
   return (
     <>
@@ -77,10 +79,11 @@ export function AccountMenu({ logout }: { logout: () => void }) {
         ref={root}
         onMouseEnter={() => {
           clear();
-          if (matchMedia('(hover:hover)').matches)
+          if (!hoverDismissed.current && matchMedia('(hover:hover)').matches)
             timer.current = window.setTimeout(() => setOpen(true), 120);
         }}
         onMouseLeave={() => {
+          hoverDismissed.current = false;
           clear();
           if (!pinned.current) timer.current = window.setTimeout(close, 220);
         }}
@@ -94,6 +97,7 @@ export function AccountMenu({ logout }: { logout: () => void }) {
           aria-label="Profile menu"
           aria-expanded={open}
           onClick={() => {
+            hoverDismissed.current = false;
             clear();
             if (pinned.current) close();
             else {

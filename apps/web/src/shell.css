@@ -233,7 +233,9 @@
   .app-shell .scrim {inset: var(--header-height) 0 0; z-index: 10;}
   .app-shell .site-footer {text-align: center; padding: 13px 15px;}
   .site-footer .footer-links, .site-footer .footer-bottom {justify-content: center; gap: 7px 12px;}
-  .app-shell .assistant-wrap.expanded {bottom: calc(var(--dock-height) + 8px);}
+  /* Keep the launcher and panel above persistent bottom navigation. */
+  .app-shell .assistant-launch {bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px) + 12px);}
+  .app-shell .assistant-wrap.expanded {bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px) + 8px);}
 }
 @media (max-width: 420px) {
   .app-shell .topbar {padding-inline: 8px; gap: 6px;}

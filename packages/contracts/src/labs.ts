@@ -22,6 +22,43 @@ const fn = (
 ): Challenge => ({ title, signature, goal, cases });
 export const labs: Lab[] = [
   {
+    slug: "expense-tracker-react",
+    title: "Expense Tracker (React)",
+    plan: "FREE",
+    level: "BASIC",
+    ui: "Build an expense tracker with a name and amount input, add and delete controls, a list of expenses, and a total. Store positive amounts as integer paise and display rupees. Reject blank names and invalid amounts. Test empty and populated lists manually.",
+    tags: ["form", "input", "button", "ul", "output"],
+    event: "onSubmit",
+    features: [
+      fn(
+        "Add expenses",
+        "addExpense(items, id, name, paise)",
+        "Return a new array with {id, name, paise} appended. Trim the name. Reject blank names, non-positive or non-integer amounts, and duplicate IDs.",
+        [[[], 1, "  Lunch ", 12500], [{ id: 1, name: "Lunch", paise: 12500 }]],
+        [[[], 2, " ", 100], []],
+        [[[], 2, "Bus", -10], []],
+        [[[], 2, "Bus", 1.5], []],
+        [[[{ id: 1, name: "Lunch", paise: 12500 }], 1, "Bus", 2000], [{ id: 1, name: "Lunch", paise: 12500 }]],
+      ),
+      fn(
+        "Delete expenses",
+        "removeExpense(items, id)",
+        "Return a new array without the expense matching id. Leave all other expenses in their original order; ignore unknown IDs.",
+        [[[{ id: 1, name: "Lunch", paise: 12500 }, { id: 2, name: "Bus", paise: 2000 }], 1], [{ id: 2, name: "Bus", paise: 2000 }]],
+        [[[{ id: 1, name: "Lunch", paise: 12500 }], 99], [{ id: 1, name: "Lunch", paise: 12500 }]],
+        [[[], 1], []],
+      ),
+      fn(
+        "Calculate the total",
+        "totalExpense(items)",
+        "Sum the expense amounts in integer paise. Return 0 for an empty list.",
+        [[[{ id: 1, name: "Lunch", paise: 12500 }, { id: 2, name: "Bus", paise: 2350 }]], 14850],
+        [[[]], 0],
+        [[[{ id: 3, name: "Tea", paise: 1500 }]], 1500],
+      ),
+    ],
+  },
+  {
     slug: "react-starter",
     title: "React Starter Workshop",
     plan: "FREE",

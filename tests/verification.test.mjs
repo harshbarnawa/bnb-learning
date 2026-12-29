@@ -79,3 +79,19 @@ test('public GitHub verification uses server credentials without exposing them',
   for(const key of keys)if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];
  }
 });
+
+test('JSON task requires both enrollment proof and correct code from the pinned GitHub commit',async()=>{
+ const rules=[{type:'REACT_SETUP'},{type:'FUNCTION_TEST',file:'src/logic.js',function:'triple',cases:[2,4,6].map(n=>({input:[n],expected:3*n}))}];
+ const verify=(token,source)=>verifyGithubEvidence(submission,token,async(url,options)=>{
+  const u=new URL(url);
+  if(u.pathname.endsWith('/contents/src/logic.js')){
+   assert.equal(u.searchParams.get('ref'),sha);
+   return Response.json({type:'file',encoding:'base64',size:Buffer.byteLength(source),content:Buffer.from(source).toString('base64')});
+  }
+  return githubFixture()(url,options);
+ },undefined,rules);
+ const code='export function triple(n){return n*3}';
+ assert.equal((await verify('proof-123',code)).commitSha,sha);
+ await assert.rejects(verify('wrong',code),{code:'CHECK_FAILED'});
+ await assert.rejects(verify('proof-123','export function triple(){return 6}'),{code:'CHECK_FAILED'});
+});

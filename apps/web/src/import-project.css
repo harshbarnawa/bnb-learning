@@ -1,0 +1,81 @@
+.json-import h2,
+.json-valid,
+.json-templates {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.json-templates {
+  padding: 12px 16px;
+  background: #f3f8f6;
+  border-radius: 10px;
+  column-gap: 18px;
+  font-size: 14px;
+}
+.json-templates a,
+.json-valid {
+  color: #05664e;
+  font-weight: 650;
+}
+.json-templates a:hover {
+  text-decoration: underline;
+}
+.json-import input[type='file'] {
+  display: block;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px dashed #96b8aa;
+  border-radius: 9px;
+  background: white;
+}
+.json-import input::file-selector-button {
+  padding: 8px 14px;
+  margin-right: 14px;
+  background: #e6f5ee;
+  color: #075444;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.json-paste summary,
+.json-outline summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.json-paste textarea,
+.admin-editor .json-source {
+  font:
+    13px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  resize: vertical;
+}
+.json-outline details {
+  border-bottom: 1px solid var(--bnb-border);
+}
+.json-outline article {
+  padding: 12px 16px;
+  background: white;
+  border-radius: 8px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.json-outline summary span {
+  font-size: 12px;
+  color: #566860;
+  margin-left: 8px;
+  font-weight: 400;
+}
+.json-instructions {
+  white-space: pre-wrap;
+}
+.json-import .admin-validation {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

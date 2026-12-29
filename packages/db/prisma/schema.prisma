@@ -10,6 +10,7 @@ enum UserRole {
   ADMIN
 }
 enum TaskChecker {
+  JSON_CHECK
   LAB_CHECK
   NONE
   GITHUB_REACT_SETUP
@@ -100,6 +101,7 @@ model Project {
   enrollments Enrollment[]
 }
 model ProjectVersion {
+  guide Json?
   id String @id @default(uuid())
   projectId String
   project Project @relation("ProjectVersions",fields:[projectId],references:[id])
@@ -126,6 +128,7 @@ model Phase {
   @@unique([versionId,position])
 }
 model Task {
+  verification Json?
   id String @id @default(uuid())
   phaseId String
   phase Phase @relation(fields:[phaseId],references:[id])

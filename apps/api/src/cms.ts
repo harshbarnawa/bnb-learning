@@ -1,3 +1,4 @@
+import {curriculumSchema,draftSchema,validatePlan,formatIssue} from './curriculum.ts';
 import {resolveLab} from './lab-template.ts';
 import type {PrismaClient,Prisma,Difficulty,Plan,TaskChecker} from '@prisma/client';
 import {runtimeEnabled} from './runtime-queue.ts';
@@ -18,11 +19,28 @@ function integer(value:unknown,min:number,max:number,name:string){if(typeof valu
 function difficulty(value:unknown):Difficulty{if(value!=='BASIC'&&value!=='INTERMEDIATE'&&value!=='ADVANCED')throw problem(400,'INVALID_CURRICULUM','Choose a difficulty.');return value}
 function tier(value:unknown):Plan{if(value!=='FREE'&&value!=='PLUS'&&value!=='PRO')throw problem(400,'INVALID_CURRICULUM','Choose an access plan.');return value}
 function checker(value:unknown):TaskChecker{if(value!=='LAB_CHECK'&&value!=='NONE'&&value!=='GITHUB_REACT_SETUP'&&value!=='VITE_RUNTIME')throw problem(400,'INVALID_CURRICULUM','Choose a supported verification template.');return value}
-type DraftTask={logicalKey:string;title:string;instructions:string;position:number;xp:number;eligible:boolean;checker:TaskChecker};
+type DraftTask={logicalKey:string;title:string;instructions:string;position:number;xp:number;eligible:boolean;checker:TaskChecker;verification?:unknown};
 type DraftPhase={title:string;position:number;tasks:DraftTask[]};
-type Draft={difficulty:Difficulty;accessTier:Plan;phases:DraftPhase[]};
+type Draft={guide?:unknown;difficulty:Difficulty;accessTier:Plan;phases:DraftPhase[]};
+function checkedDraft(input:unknown):Draft {
+ const parsed=draftSchema.safeParse(input);
+ if(!parsed.success)throw problem(400,'INVALID_CURRICULUM',formatIssue(parsed.error));
+ const {phases,...meta}=parsed.data;
+ return {...meta, phases:phases.map((p,i)=>({...p,position:i+1,tasks:p.tasks.map((t,j)=>({...t,position:j+1,checker:'JSON_CHECK' as const,eligible:t.xp>0}))}))};
+}
+function jsonVersion(draft:Draft){
+ return {difficulty:draft.difficulty,accessTier:draft.accessTier,guide:draft.guide,
+  phases:draft.phases.map(p=>({title:p.title,tasks:p.tasks.map(t=>({
+   title:t.title,logicalKey:t.logicalKey,instructions:t.instructions,xp:t.xp,verification:t.verification
+  }))}))};
+}
 export function parseDraft(body:unknown):Draft&{revision:number}{
  const data=object(body),revision=integer(data.revision,1,2147483646,'Revision');
+ if(data.schemaVersion===2){
+  const {revision:_,schemaVersion:__,...content}=data;
+  return {revision,...checkedDraft(content)};
+ }
+ if(data.schemaVersion!==undefined||data.guide!=null)throw problem(400,'INVALID_CURRICULUM','Use schemaVersion 2 for JSON check plans.');
  if(!Array.isArray(data.phases)||data.phases.length>25)throw problem(400,'INVALID_CURRICULUM','A curriculum may contain up to 25 phases.');
  let taskCount=0;
  const phases:DraftPhase[]=data.phases.map((value,i)=>{
@@ -30,6 +48,7 @@ export function parseDraft(body:unknown):Draft&{revision:number}{
   const keys=new Set<string>();
   const tasks:DraftTask[]=phase.tasks.map((item,j)=>{
    const t=object(item),logicalKey=slug(t.logicalKey??'task-'+(j+1),'Task key');
+   if(t.verification!=null)throw problem(400,'INVALID_CURRICULUM','Custom tests require schemaVersion 2.');
    if(keys.has(logicalKey))throw problem(400,'INVALID_CURRICULUM','Task keys must be unique within each phase.');
    keys.add(logicalKey);taskCount++;
    if(typeof t.eligible!=='boolean')throw problem(400,'INVALID_CURRICULUM','Choose whether the task is reward eligible.');
@@ -57,7 +76,12 @@ export function validateDraft(draft:Draft,runtimeReady:boolean,slug=''){
   }
  }
  const setups=tasks.filter(x=>x.t.checker==='GITHUB_REACT_SETUP'),runtimes=tasks.filter(x=>x.t.checker==='VITE_RUNTIME');
- if(tasks.some(x=>x.t.checker==='LAB_CHECK')){
+ if(draft.guide!=null||tasks.some(x=>x.t.checker==='JSON_CHECK'||x.t.verification!=null)){
+  const result=draftSchema.safeParse(jsonVersion(draft));
+  if(!result.success)blockers.push(formatIssue(result.error));
+  else blockers.push(...validatePlan(result.data));
+  if(tasks.some(x=>x.t.checker!=='JSON_CHECK'||x.t.eligible!==(x.t.xp>0)))blockers.push('Every JSON task must use its saved verification rule and XP setting.');
+ }else if(tasks.some(x=>x.t.checker==='LAB_CHECK')){
  const template=resolveLab(slug,tasks.find(x=>x.t.checker==='LAB_CHECK')!.t.logicalKey).slug;
  const lab=labs.find(l=>l.slug===template);
  const keys=template==='portfolio'?portfolio.map((_,i)=>'portfolio-'+(i+1)):lab?['setup',...lab.features.map((_,i)=>'logic-'+(i+1)),'interface']:[];
@@ -67,13 +91,14 @@ export function validateDraft(draft:Draft,runtimeReady:boolean,slug=''){
  if(runtimes.length>1)blockers.push('Only one Vite runtime checker is supported per project version.');
  if(runtimes.length&&!runtimeReady)blockers.push('Runtime verification is disabled. Enable and test the isolated worker before publishing this curriculum.');
  if(draft.accessTier!=='FREE')warnings.push('Premium content requires the configured subscription tier.');
- warnings.push('Keep instructions consistent with the configured checks. Changing text does not change the tests.');
+ if(draft.guide)warnings.push('Review test answers and UI requirements before publishing. Replace public sample cases with your own private cases.');
+ else warnings.push('Keep instructions consistent with the configured checks. Changing text does not change the tests.');
  return {valid:blockers.length===0,blockers,warnings,phaseCount:draft.phases.length,taskCount:tasks.length};
 }
 
 const versionInclude={phases:{orderBy:{position:'asc' as const},include:{tasks:{orderBy:{position:'asc' as const}}}}} as const;
 type Tx=Prisma.TransactionClient;
-const versionData=(phases:DraftPhase[])=>phases.map(p=>({title:p.title,position:p.position,tasks:{create:p.tasks.map(t=>({logicalKey:t.logicalKey,title:t.title,instructions:t.instructions,position:t.position,xp:t.xp,eligible:t.eligible,checker:t.checker}))}}));
+const versionData=(phases:DraftPhase[])=>phases.map(p=>({title:p.title,position:p.position,tasks:{create:p.tasks.map(t=>({logicalKey:t.logicalKey,title:t.title,instructions:t.instructions,position:t.position,xp:t.xp,eligible:t.eligible,checker:t.checker,...(t.verification!=null?{verification:t.verification as Prisma.InputJsonValue}:{})}))}}));
 async function adminRole(tx:Tx,actorId:string){
  const actor=await tx.user.findUnique({where:{id:actorId},select:{role:true}});
  if(actor?.role!=='ADMIN')throw problem(403,'ADMIN_REQUIRED','Administrator access required.');
@@ -104,24 +129,25 @@ export async function newDraft(db:PrismaClient,projectId:string){
    if(await tx.projectVersion.findFirst({where:{projectId,state:'DRAFT'}}))throw problem(409,'DRAFT_EXISTS','This project already has a draft. Open it instead.');
    const latest=project.latestVersion;
    if(!latest)throw problem(409,'NO_PUBLISHED_VERSION','No published version to clone.');
-   return tx.projectVersion.create({data:{projectId,number:(project.versions[0]?.number??0)+1,difficulty:latest.difficulty,accessTier:latest.accessTier,phases:{create:versionData(latest.phases)}}});
+   return tx.projectVersion.create({data:{projectId,number:(project.versions[0]?.number??0)+1,difficulty:latest.difficulty,accessTier:latest.accessTier,guide:latest.guide as Prisma.InputJsonValue??undefined,phases:{create:versionData(latest.phases)}}});
   },{isolationLevel:'Serializable'})}
   catch(e){const code=e&&typeof e==='object'&&'code'in e?e.code:null;if(code!=='P2034'&&code!=='P2002')throw e;if(attempt===2)throw problem(409,'DRAFT_EXISTS','Another draft was created. Reload the project.')}
  }
  throw problem(409,'DRAFT_EXISTS','Reload the project.');
 }
 export async function readVersion(db:PrismaClient,id:string){
- const version=await db.projectVersion.findUnique({where:{id},include:{...versionInclude,project:{select:{id:true,slug:true,title:true,module:{select:{title:true}}}}}});
+ const version=await db.projectVersion.findUnique({where:{id},include:{...versionInclude,project:{select:{id:true,slug:true,title:true,module:{select:{title:true,slug:true}}}}}});
  if(!version)throw problem(404,'NOT_FOUND','Curriculum version not found.');
  return {version,validation:validateDraft(version,runtimeEnabled(),version.project.slug)};
 }
 export async function saveDraft(db:PrismaClient,id:string,body:unknown){
  const draft=parseDraft(body);
  await db.$transaction(async tx=>{
-  const row=await tx.projectVersion.findUnique({where:{id},select:{state:true}});
+  const row=await tx.projectVersion.findUnique({where:{id},select:{state:true,guide:true}});
   if(!row)throw problem(404,'NOT_FOUND','Curriculum version not found.');
   if(row.state!=='DRAFT')throw problem(409,'IMMUTABLE_VERSION','Published versions cannot be edited. Create a new draft.');
-  const changed=await tx.projectVersion.updateMany({where:{id,state:'DRAFT',revision:draft.revision},data:{difficulty:draft.difficulty,accessTier:draft.accessTier,revision:{increment:1}}});
+  if((row.guide!=null)!==(draft.guide!=null))throw problem(400,'INVALID_CURRICULUM','Keep the original curriculum format when editing this version.');
+  const changed=await tx.projectVersion.updateMany({where:{id,state:'DRAFT',revision:draft.revision},data:{difficulty:draft.difficulty,accessTier:draft.accessTier,guide:draft.guide as Prisma.InputJsonValue|undefined,revision:{increment:1}}});
   if(changed.count!==1)throw problem(409,'DRAFT_CHANGED','This draft was changed. Reload before saving.');
   // Only draft content is replaced; published task identifiers remain untouched.
   await tx.task.deleteMany({where:{phase:{versionId:id}}});
@@ -152,10 +178,19 @@ export async function publishDraft(db:PrismaClient,id:string,actorId:string,body
 // code from an upload. Reusable LAB_CHECK keys select an existing server lab.
 export function parseImport(body:unknown){
  const data=object(body);
+ if(data.schemaVersion!==undefined){
+  const parsed=curriculumSchema.safeParse(data);
+  if(!parsed.success)throw problem(400,'INVALID_CURRICULUM',formatIssue(parsed.error));
+  const {module,slug:projectSlug,title,schemaVersion,...definition}=parsed.data;
+  const draft=checkedDraft(definition);
+  return {module,project:{slug:projectSlug,title},draft,validation:validateDraft(draft,false,projectSlug)};
+ }
  const module=object(data.module);
  const projectSlug=slug(data.slug,'Project slug');
  const draft=parseDraft({...data,revision:1});
  const validation=validateDraft(draft,runtimeEnabled(),projectSlug);
+ if(!draft.phases.some(p=>p.tasks.some(t=>t.checker==='LAB_CHECK'||t.checker==='VITE_RUNTIME')))
+  throw problem(400,'INVALID_CURRICULUM','Setup alone cannot earn rewards. Download a schemaVersion 2 example with tested features.');
  if(!draft.phases.length||draft.phases.some(p=>!p.title||!p.tasks.length||p.tasks.some(t=>!t.title||t.instructions.length<10)))
   throw problem(400,'INVALID_CURRICULUM','Include a title for every phase and at least one named task with instructions of 10 or more characters.');
  return {
@@ -169,7 +204,8 @@ export async function importProject(db:PrismaClient,actorId:string,body:unknown)
  const publish=input.action==='publish';
  if(input.action==='preview'){
   if(await db.project.findUnique({where:{slug:project.slug}}))throw problem(409,'SLUG_EXISTS','This project slug already exists. Choose a new slug.');
-  return {title:project.title,slug:project.slug,accessTier:draft.accessTier,validation};
+  return {title:project.title,slug:project.slug,accessTier:draft.accessTier,difficulty:draft.difficulty,validation,
+   xp:draft.phases.flatMap(p=>p.tasks).reduce((sum,t)=>sum+(t.eligible?t.xp:0),0)};
  }
  if(!publish&&input.action!=='draft')throw problem(400,'INVALID_ACTION','Choose preview, draft or publish.');
  if(publish&&!validation.valid)throw problem(400,'INVALID_CURRICULUM',validation.blockers.join(' '));
@@ -178,7 +214,7 @@ export async function importProject(db:PrismaClient,actorId:string,body:unknown)
   const target=await tx.learningModule.upsert({where:{slug:module.slug},create:module,update:{}});
   const created=await tx.project.create({data:{...project,moduleId:target.id}});
   const version=await tx.projectVersion.create({data:{
-   projectId:created.id,number:1,difficulty:draft.difficulty,accessTier:draft.accessTier,
+   projectId:created.id,number:1,guide:draft.guide as Prisma.InputJsonValue|undefined,difficulty:draft.difficulty,accessTier:draft.accessTier,
    phases:{create:versionData(draft.phases)},
    ...(publish?{state:'PUBLISHED' as const,publishedAt:new Date(),publishedById:actorId}:{})
   }});

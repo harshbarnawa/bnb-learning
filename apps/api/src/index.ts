@@ -181,7 +181,7 @@ app.post('/api/v1/subscriptions/payments/:id/refresh',paymentLimit,async(req,res
  return res.json({data:await refreshCheckout(db,user.id,req.params.id)});
 });
 app.get('/api/v1/projects',async(_req,res)=>{
- const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,publishedAt:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,tasks:{select:{checker:true,xp:true,eligible:true}}}}}}}});
+ const projects=await db.project.findMany({where:{latestVersion:{is:{state:'PUBLISHED'}}},orderBy:{title:'asc'},select:{id:true,slug:true,title:true,module:{select:{slug:true,title:true}},latestVersion:{select:{number:true,difficulty:true,accessTier:true,guide:true,publishedAt:true,phases:{orderBy:{position:'asc'},select:{title:true,position:true,tasks:{select:{checker:true,xp:true,eligible:true}}}}}}}});
  const data=projects.map(({latestVersion,...project})=>{
   if(!latestVersion)return {...project,latestVersion:null};
   const phases=latestVersion.phases.map(({tasks,...phase})=>({...phase,_count:{tasks:tasks.length}}));
@@ -256,7 +256,7 @@ app.get('/api/v1/enrollments/:id/tasks/:taskId',async(req,res)=>{
   runtime?db.taskCompletion.findFirst({where:{enrollmentId:enrollment.id,task:{checker:'GITHUB_REACT_SETUP',phase:{versionId:enrollment.versionId}}},select:{id:true}}):null,
   runtime?db.runtimeJob.findFirst({where:{enrollmentId:enrollment.id,taskId:task.id},orderBy:{createdAt:'desc'},select:publicJobSelect}):null
  ]);
- return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:task.checker==='LAB_CHECK'?'LAB_CHECK':available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify the GitHub setup task first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
+ return res.json({data:{id:task.id,title:task.title,position:task.position,instructions:task.instructions,phase:{title:task.phase.title,position:task.phase.position},xp:task.eligible?task.xp:0,potentialCredits:potentialCredits(enrollment.version.difficulty,task.eligible,enrollment.version.accessTier),verificationStatus:completion?'VERIFIED':'NOT_VERIFIED',verificationAvailable:available||runtime&&runtimeEnabled()&&!!prerequisite,verificationKind:(task.checker==='LAB_CHECK'||task.checker==='JSON_CHECK')?'LAB_CHECK':available?'GITHUB_STATIC':runtime?'VITE_RUNTIME':null,verificationReason:runtime?(!prerequisite?'Verify the GitHub setup task first.':!runtimeEnabled()?'Runtime verification is not enabled yet.':null):null,runtimeJob,proof,completion}});
 });
 app.post('/api/v1/enrollments/:id/tasks/:taskId/proof',async(req,res)=>{
  const user=await current(req);if(!user)return fail(res,401,'UNAUTHENTICATED','Sign in to continue.');
@@ -282,7 +282,16 @@ app.post('/api/v1/enrollments/:id/tasks/:taskId/verify',verifyLimit,async(req,re
  const submission=parseSubmission(req.body);
  const proof=await db.repositoryProof.findUnique({where:{enrollmentId:enrollment.id}});
  if(!proof)return fail(res,409,'PROOF_REQUIRED','Generate your repository proof first.');
- const evidence=await verifyGithubEvidence(submission,proof.token,fetch,task.checker==='LAB_CHECK'?resolveLab(enrollment.project.slug,task.logicalKey):undefined);
+ // Only pinned, server-stored checks are used. Every later phase retests prior features at this SHA.
+ let rules:unknown[]|undefined;
+ if(task.checker==='JSON_CHECK'){
+  const previous=await db.task.findMany({where:{phase:{versionId:enrollment.versionId,position:{lt:task.phase.position}}},
+   select:{verification:true,checker:true},orderBy:[{phase:{position:'asc'}},{position:'asc'}]});
+  if(!enrollment.version.guide||previous.some(t=>t.checker!=='JSON_CHECK')||!task.verification)
+   return fail(res,409,'CHECK_UNAVAILABLE','Invalid curriculum. Contact support.');
+  rules=[...previous.map(t=>t.verification),task.verification];
+ }
+ const evidence=await verifyGithubEvidence(submission,proof.token,fetch,task.checker==='LAB_CHECK'?resolveLab(enrollment.project.slug,task.logicalKey):undefined,rules);
  if(runtime){const job=await queueRuntimeJob(db,user.id,enrollment.id,task.id,evidence);return res.status(202).json({data:{status:job.state,job}});}
  try{
   const result=await recordCompletion(db,user.id,enrollment.id,task.id,proof.token,evidence);

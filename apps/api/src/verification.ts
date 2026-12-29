@@ -1,3 +1,4 @@
+import {checkJsonRules} from './json-check.ts';
 import {portfolioCheck,codeCheck} from './labs.ts';
 import {canAccess} from './subscriptions.ts';
 import type { PrismaClient, Prisma } from '@prisma/client';
@@ -25,7 +26,7 @@ export function parseSubmission(body:unknown):Submission{
  return {owner:match[1].toLowerCase(),repo:repo.toLowerCase(),commitSha:automatic?null:(commitSha as string).toLowerCase()};
 }
 // A published task explicitly selects a trusted, server-owned checker.
-export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP'||checker==='LAB_CHECK';}
+export function hasStaticChecker(checker:string){return checker==='GITHUB_REACT_SETUP'||checker==='LAB_CHECK'||checker==='JSON_CHECK';}
 type Fetcher=typeof fetch;
 type Obj=Record<string,unknown>;
 function object(value:unknown):Obj|null{return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Obj:null}
@@ -68,7 +69,7 @@ async function file(base:string,path:string,sha:string,signal:AbortSignal,fetche
  return bytes.toString('utf8');
 }
 // Read files at an exact default-branch commit. Never clone a repository. Only lab functions run inside the bounded VM.
-export async function verifyGithubEvidence(submission:Submission,token:string,fetcher:Fetcher=fetch,lab?:{slug:string;key:string}):Promise<Evidence>{
+export async function verifyGithubEvidence(submission:Submission,token:string,fetcher:Fetcher=fetch,lab?:{slug:string;key:string},rules?:unknown[]):Promise<Evidence>{
  const signal=AbortSignal.timeout(12000);
  const base='/repos/'+encodeURIComponent(submission.owner)+'/'+encodeURIComponent(submission.repo);
  const metadata=object(await readJson(base,signal,fetcher));
@@ -103,8 +104,14 @@ export async function verifyGithubEvidence(submission:Submission,token:string,fe
  let manifest:Obj|null;try{manifest=object(JSON.parse(pkg));}catch{throw failed('package.json must contain valid JSON.')}
  const deps=object(manifest?.dependencies),devDeps=object(manifest?.devDependencies),scripts=object(manifest?.scripts);
  if(typeof deps?.react!=='string'||!deps.react.trim()||typeof deps?.['react-dom']!=='string'||!deps['react-dom'].trim()||typeof (devDeps?.vite??deps?.vite)!=='string'||typeof scripts?.dev!=='string'||!/^vite(?:\s|$)/.test(scripts.dev))throw failed('Use a Vite React starter with React, React DOM, Vite and a dev script.');
- const app=await file(base,'src/App.jsx',commitSha,signal,fetcher)??await file(base,'src/App.tsx',commitSha,signal,fetcher);
+ const jsx=await file(base,'src/App.jsx',commitSha,signal,fetcher);
+ const app=jsx??await file(base,'src/App.tsx',commitSha,signal,fetcher);
  if(!app?.trim())throw failed('Commit a non-empty src/App.jsx or src/App.tsx.');
+ if(rules){
+  const source=rules.length>1?await file(base,'src/logic.js',commitSha,signal,fetcher):'';
+  const reason=await checkJsonRules(rules,source??'',app,jsx?'src/App.jsx':'src/App.tsx');
+  if(reason)throw failed(reason);
+ }
  return {repositoryId:String(metadata.id),repositoryFullName:metadata.full_name,commitSha};
 }
 export async function getProof(db:PrismaClient,enrollmentId:string){

@@ -1,0 +1,30 @@
+Create one BNB Learning curriculum for [PROJECT IDEA] using React, Vite and plain JavaScript. Choose [PLUS or PRO]. Return a single valid JSON object only, without Markdown. Build an original branded practice app with realistic local sample data. No paid APIs, external credentials, real payments, copyrighted media or backend requirements. The student builds the app. Give guidance, examples and checkpoints without giving the complete solution.
+
+Use this exact shape with no additional fields. Replace all examples and placeholders, including tests, with project-specific content.
+{
+  "schemaVersion": 2,
+  "module": {"slug":"commerce","title":"Commerce"},
+  "slug":"unique-project-slug",
+  "title":"Project title",
+  "difficulty":"INTERMEDIATE",
+  "accessTier":"PLUS",
+  "guide":{
+    "overview":"Explain what the learner will build and who uses it.",
+    "outcome":"Describe the finished user flow.",
+    "prerequisites":"Basic React, JS, Git and Node.js",
+    "skills":["React","JavaScript","CSS"]
+  },
+  "phases":[
+    {"title":"Start the repository","tasks":[{"logicalKey":"setup","title":"Create the starter","instructions":"Give detailed Vite and GitHub setup steps here.","xp":0,"verification":{"type":"REACT_SETUP"}}]},
+    {"title":"Calculate stock","tasks":[{"logicalKey":"stock","title":"Reduce available stock","instructions":"In src/logic.js implement export function remaining(stock, sold). Return stock minus sold, clamped to zero. Include concrete steps for using it in the app and testing it.","xp":25,"verification":{"type":"FUNCTION_TEST","file":"src/logic.js","function":"remaining","cases":[{"input":[5,2],"expected":3},{"input":[2,5],"expected":0},{"input":[5,0],"expected":5}]}}]},
+    {"title":"Finish the interface","tasks":[{"logicalKey":"interface","title":"Connect the controls","instructions":"Explain how to wire all earlier functions into the default React component, use state, render the required tags, handle events and test locally.","xp":40,"verification":{"type":"JSX_CHECK","file":"src/App.jsx","tags":["main","button"],"events":["onClick"]}}]}
+  ]
+}
+
+Aim for 6–10 phases with one task each. Use a unique lowercase hyphenated slug and unique logicalKeys of 2–60 characters. Difficulty is BASIC, INTERMEDIATE or ADVANCED. Access tier is FREE, PLUS or PRO. Give every task clear numbered steps separated with escaped newlines, relevant file paths, acceptance criteria, one worked input/output, a common mistake and a push/verify checkpoint. Make every phase build on the previous one.
+
+First phase only REACT_SETUP, 0 XP. Instruct learners to create a Vite React starter, install, run, create a public GitHub repo, put the BNB proof in .bnb-verification at root, and push package.json, index.html and src/App.jsx to the default branch. Use this same repo throughout. Never commit secrets.
+
+Every middle phase uses FUNCTION_TEST and 10–50 XP. Each feature has a unique lowerCamelCase named export in src/logic.js. Write the exact signature, including functionName(, in the instructions. Keep earlier functions. Use plain synchronous function declarations only, no imports, globals, DOM, top-level statements, randomness, dates or network. Explain how to integrate each feature in the UI. Include 4–6 distinct deterministic test inputs per feature, at least two distinct results and boundary cases. Each input is the list of positional arguments. For one array argument, nest the array. Keep the argument count consistent from 1 to 8. Use JSON values, integer money and exact outputs. Recompute every expected result. Keep some cases out of the student instructions.
+
+Final phase only JSX_CHECK. Tell learners to default-export a function component in src/App.jsx using useState, import every earlier function by name from ./logic.js and call each inside that component or its handlers. Specify at least two distinct lowercase HTML tags and wired JSX handlers from onSubmit, onChange, onClick, onInput, onTimeUpdate, onPlay, onPause, onEnded, onKeyDown or onDrop. Include responsive layout, keyboard access, empty/error states and a manual browser test checklist. Explain that BNB retests the functions and checks component source. The learner checks actual rendering, interaction and npm run build.

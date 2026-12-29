@@ -1,0 +1,301 @@
+{
+  "schemaVersion": 2,
+  "module": {
+    "slug": "media",
+    "title": "Media"
+  },
+  "slug": "reel-shelf-player",
+  "title": "Reel Shelf • Video Library",
+  "difficulty": "INTERMEDIATE",
+  "accessTier": "PRO",
+  "guide": {
+    "overview": "Build a video catalog with genre browsing, saved titles, playback progress and resume controls.",
+    "outcome": "Manage playback events, derive progress and restore per-title state across sessions.",
+    "prerequisites": "JavaScript arrays, objects, React state, Git, Node.js and a GitHub account.",
+    "skills": [
+      "React",
+      "JavaScript",
+      "CSS"
+    ]
+  },
+  "phases": [
+    {
+      "title": "Start with React and GitHub",
+      "tasks": [
+        {
+          "logicalKey": "setup",
+          "title": "Publish a working Vite starter",
+          "instructions": "1. In an empty folder run npm create vite@latest . -- --template react, then npm install and npm run dev.\n2. Replace the demo in src/App.jsx with a heading for Reel Shelf. Open the local address and confirm you see it.\n3. Create a fresh public GitHub repository. Generate your proof below and save the exact token in .bnb-verification at the project root.\n4. Commit package.json, index.html, src, the lockfile and the proof. Push to the default branch. Keep node_modules and secrets out of Git.\n\nVerify this setup before adding features. Use the same repository for every phase.",
+          "xp": 0,
+          "verification": {
+            "type": "REACT_SETUP"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Filter a video catalog",
+      "tasks": [
+        {
+          "logicalKey": "genre",
+          "title": "Implement byGenre",
+          "instructions": "In src/logic.js write export function byGenre(titles, genre). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. In App.jsx make a catalog of objects with id, title and genre. Use original or licensed videos.\n2. Return the matching IDs in input order. Match genre exactly. The string All includes every title.\n3. Update a select control and show an empty message for no matches.\n\nTry byGenre([{\"id\": 1, \"genre\": \"Art\"}, {\"id\": 2, \"genre\": \"Travel\"}], \"Art\"). Expect [1].\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "byGenre",
+            "cases": [
+              {
+                "input": [
+                  [
+                    {
+                      "id": 1,
+                      "genre": "Art"
+                    },
+                    {
+                      "id": 2,
+                      "genre": "Travel"
+                    }
+                  ],
+                  "Art"
+                ],
+                "expected": [
+                  1
+                ]
+              },
+              {
+                "input": [
+                  [],
+                  "Art"
+                ],
+                "expected": []
+              },
+              {
+                "input": [
+                  [
+                    {
+                      "id": 3,
+                      "genre": "Art"
+                    }
+                  ],
+                  "All"
+                ],
+                "expected": [
+                  3
+                ]
+              },
+              {
+                "input": [
+                  [
+                    {
+                      "id": 1,
+                      "genre": "Art"
+                    }
+                  ],
+                  "art"
+                ],
+                "expected": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Build a saved list",
+      "tasks": [
+        {
+          "logicalKey": "watchlist",
+          "title": "Implement toggleSaved",
+          "instructions": "In src/logic.js write export function toggleSaved(ids, id). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Return a new array. Remove an existing ID or append an absent one. Other IDs keep their order.\n2. Add Save and Remove buttons to the catalog.\n3. Store IDs in localStorage from the component. Reload and verify that the list is restored.\n\nTry toggleSaved([2, 4], 4). Expect [2].\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "toggleSaved",
+            "cases": [
+              {
+                "input": [
+                  [
+                    2,
+                    4
+                  ],
+                  4
+                ],
+                "expected": [
+                  2
+                ]
+              },
+              {
+                "input": [
+                  [
+                    2,
+                    4
+                  ],
+                  1
+                ],
+                "expected": [
+                  2,
+                  4,
+                  1
+                ]
+              },
+              {
+                "input": [
+                  [],
+                  8
+                ],
+                "expected": [
+                  8
+                ]
+              },
+              {
+                "input": [
+                  [
+                    9
+                  ],
+                  9
+                ],
+                "expected": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Track playback progress",
+      "tasks": [
+        {
+          "logicalKey": "progress",
+          "title": "Implement percentPlayed",
+          "instructions": "In src/logic.js write export function percentPlayed(seconds, duration). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. For nonpositive duration return 0. Otherwise return the whole percentage rounded down and clamped to 0 through 100.\n2. Read currentTime and duration from a video time update. Save progress by ID.\n3. Display a progress bar. Try seeking to the end and back.\n\nTry percentPlayed(25, 60). Expect 41.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "percentPlayed",
+            "cases": [
+              {
+                "input": [
+                  25,
+                  60
+                ],
+                "expected": 41
+              },
+              {
+                "input": [
+                  30,
+                  0
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  -1,
+                  50
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  61,
+                  60
+                ],
+                "expected": 100
+              },
+              {
+                "input": [
+                  11,
+                  20
+                ],
+                "expected": 55
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Choose where to resume",
+      "tasks": [
+        {
+          "logicalKey": "resume",
+          "title": "Implement resumeAt",
+          "instructions": "In src/logic.js write export function resumeAt(saved, duration). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Return saved seconds for a positive position strictly before the final 5 seconds. Otherwise restart at 0.\n2. When metadata loads, set the selected video position using the saved data.\n3. Switch between videos and confirm their positions remain independent.\n\nTry resumeAt(40, 60). Expect 40.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "resumeAt",
+            "cases": [
+              {
+                "input": [
+                  40,
+                  60
+                ],
+                "expected": 40
+              },
+              {
+                "input": [
+                  55,
+                  60
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  100,
+                  60
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  -1,
+                  60
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  54,
+                  60
+                ],
+                "expected": 54
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Connect the interface",
+      "tasks": [
+        {
+          "logicalKey": "interface",
+          "title": "Integrate and test the app",
+          "instructions": "In src/App.jsx default-export a function component. Use useState. Import byGenre, toggleSaved, percentPlayed, resumeAt by name from ./logic.js and call each inside that component, including its handlers.\n\n1. Lay out genre controls, title cards and a saved list. Label buttons for keyboard users.\n2. Connect the selected item to a video element with controls. Update playback state with onTimeUpdate and show a progress element.\n3. Test switching, saving, reloading, resuming and restarting a nearly finished video.\n\nUse these JSX elements in the component: main, select, button, video, progress. Wire onChange, onClick, onTimeUpdate with real handlers. Run npm run build and test on mobile and desktop. Push your final changes.\n\nBNB retests your functions and checks the component source. Test the visual layout and interactions yourself.",
+          "xp": 40,
+          "verification": {
+            "type": "JSX_CHECK",
+            "file": "src/App.jsx",
+            "tags": [
+              "main",
+              "select",
+              "button",
+              "video",
+              "progress"
+            ],
+            "events": [
+              "onChange",
+              "onClick",
+              "onTimeUpdate"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

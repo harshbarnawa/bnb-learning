@@ -20,6 +20,7 @@ export type Project = {
   module: { title: string };
   latestVersion: {
     number: number;
+    guide?: {overview:string;outcome:string;skills:string[];prerequisites:string}|null;
     fullyVerifiable: boolean;
     publishedAt?: string;
     xp: number;

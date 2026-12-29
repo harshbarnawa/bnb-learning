@@ -71,6 +71,7 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
     return {
       ...p,
       ...detail,
+      ...v.guide,
       v,
       active,
       access,
@@ -137,6 +138,8 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
             ? a.title.localeCompare(b.title)
             : rank(a) - rank(b),
     );
+  const [displayLimit,setDisplayLimit]=useState(36);
+  useEffect(()=>setDisplayLimit(36),[page,category,status,level,tier,skill,sort,search,track]);
   const selected = all.find((p) => p.slug === preview);
   useEffect(() => {
     setPreview(focusSlug);
@@ -367,7 +370,7 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
                   <span>Action</span>
                 </div>
               )}
-              {visible.map((p) => (
+              {visible.slice(0,displayLimit).map((p) => (
                 <article key={p.slug} className="project-card lib-item">
                   {grid && (
                     <button className="cover" aria-label={'Preview ' + p.title} onClick={() => open(p.slug)}>
@@ -420,6 +423,7 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
               ))}
             </div>
           )}
+          {visible.length>displayLimit&&<button onClick={()=>setDisplayLimit(n=>n+36)}>Show more projects ({visible.length-displayLimit} remaining)</button>}
         </>
       )}
       {selected && (
@@ -448,11 +452,11 @@ export function Catalog({ page, search, setSearch, onSignIn, focusSlug }: Props)
                 <p>{selected.outcome}</p>
                 <h3>Prerequisites</h3>
                 <p>
-                  {selected.slug === 'portfolio'
+                  {selected.v.guide?.prerequisites ?? (selected.slug === 'portfolio'
                     ? 'A code editor, a browser and a GitHub account.'
                     : selected.skills.includes('React')
                       ? 'JavaScript basics, Node.js, Git and a GitHub account.'
-                      : 'Review the project stack and prepare a GitHub repository.'}
+                      : 'Review the project stack and prepare a GitHub repository.')}
                 </p>
                 <h3>Curriculum · {selected.v.phases.length} phases</h3>
                 {selected.active && selected.active.version !== selected.v.number && (

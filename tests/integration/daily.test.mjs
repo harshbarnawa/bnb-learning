@@ -53,10 +53,22 @@ test('daily awards, admin-only import and all seeded project roadmaps',async()=>
   assert.equal(await db.project.count({where:{slug:project.slug}}),0);
   await api(url,{action:'publish',project:{...project,phases:project.phases.slice(1)}},400);
   const imported=await api(url,{action:'publish',project},201);
-  assert.equal(imported.version.phases.length,3);
+  assert.equal(imported.version.phases.length,project.phases.length);
   assert.equal(imported.version.state,'PUBLISHED');
   await api(url,{action:'draft',project},409);
   assert.ok((await api('/projects')).some(p=>p.slug===project.slug));
+  assert.deepEqual(imported.version.guide,project.guide);
+  assert.deepEqual(imported.version.phases[1].tasks[0].verification,project.phases[1].tasks[0].verification);
+  const path2='/enrollments/'+(await api('/projects/'+project.slug+'/enroll',{},200)).id;
+  const roadmap2=await api(path2);
+  assert.ok(!JSON.stringify(roadmap2).includes('"cases"'));
+  const task2=roadmap2.version.phases[0].tasks[0];
+  const first=await api(path2+'/tasks/'+task2.id);
+  assert.equal(first.xp,0);
+  assert.equal(first.potentialCredits,0);
+  assert.equal(first.verificationAvailable,true);
+  assert.equal(first.verification,undefined);
+  await api(path2+'/tasks/'+roadmap2.version.phases.at(-1).tasks[0].id+'/verify',{},409);
   let premiumId='';
   // Exercise real access, phase locks, receipts and wallet writes using fixture evidence.
   const catalog=await api('/projects');

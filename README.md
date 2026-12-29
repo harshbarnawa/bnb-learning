@@ -242,44 +242,20 @@ Practice-only projects may contain incomplete verification coverage.
 
 ## Administration and Project Importing
 
-Administrators can create projects manually or import structured project definitions through JSON.
+Open **Admin dashboard → Curriculum → Import project**. Download the [storefront](apps/web/public/project-template.json) or [video library](apps/web/public/streaming-template.json) example. For a fresh curriculum use the [generation prompt](apps/web/public/curriculum-prompt.txt) and [JSON Schema](apps/web/public/curriculum.schema.json). Use new private cases before publishing. Keep unpublished answers out of public Git repositories.
 
-1. Open **Admin Dashboard → Import Project JSON**.
-2. Download the [project template](apps/web/public/project-template.json).
-3. Configure the project, module, phases, tasks, XP, and verification rules.
-4. Preview the JSON without writing to the database.
-5. Import as draft or publish after validation.
+1. Choose a unique project slug. The importer creates a module or reuses its slug.
+2. Upload JSON or paste it and select **Validate & preview**. Preview writes nothing.
+3. Inspect the phases, subscription tier, total XP and test answers. Validation cannot prove an expected answer is correct.
+4. Choose **Import as draft** to edit the version JSON or **Import and publish** to go live. Edit existing projects via **New draft**. Export a saved v2 version to reuse it under a different slug.
 
-### Import Limits
+Version 2 supports 3–25 phases, up to 25 tasks per phase and up to 120 cases overall within 255 KB. Start with a single zero-XP Vite setup task. Middle tasks each test a named JavaScript function with 3–12 distinct cases. The final task retests the features and checks JSX source in a default function component. Every submission checks repository proof and the default branch commit. Layout, event behavior, backend services and authorship are outside these tests. Project credits require completion of every task. Existing lab versions retain their checkers.
 
-| Property | Limit |
-|---|---:|
-| JSON file size | 255 KB |
-| Phases per project | 25 |
-| Tasks per phase | 25 |
-| Total tasks | 100 |
-| Eligible task XP | 1–500 |
-| Task instruction length | 10–12,000 characters |
+For a local Python generator, run the following offline after installing the workspace dependencies. The command emits one JSON result per file and exits nonzero on invalid input or duplicate slugs in the batch. It never publishes. Check the live slug during admin preview.
 
-Project slugs must be unique and lowercase. Existing module slugs reuse their corresponding modules.
-
-Supported difficulty levels:
-
-- `BASIC`
-- `INTERMEDIATE`
-- `ADVANCED`
-
-Supported access levels:
-
-- `FREE`
-- `PLUS`
-- `PRO`
-
-See the [lab definitions](packages/contracts/src/labs.ts) for supported verification keys.
-
-Custom tasks without an implemented verifier should use `NONE` and remain in draft until verification is available.
-
-JSON uploads cannot install executable verification code.
+```sh
+node --experimental-strip-types scripts/validate-curriculum.mjs apps/web/public/project-template.json apps/web/public/streaming-template.json
+```
 
 Administrators receive premium testing access through their role without modifying billing records or subscription grants.
 

@@ -1,0 +1,373 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "BASIC",
+        "INTERMEDIATE",
+        "ADVANCED"
+      ]
+    },
+    "accessTier": {
+      "type": "string",
+      "enum": [
+        "FREE",
+        "PLUS",
+        "PRO"
+      ]
+    },
+    "guide": {
+      "type": "object",
+      "properties": {
+        "overview": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 550,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "prerequisites": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "skills": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema0"
+          }
+        }
+      },
+      "required": [
+        "overview",
+        "outcome",
+        "prerequisites",
+        "skills"
+      ],
+      "additionalProperties": false
+    },
+    "phases": {
+      "minItems": 3,
+      "maxItems": 25,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1"
+      }
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 2
+    },
+    "module": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "$ref": "#/definitions/__schema3"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        }
+      },
+      "required": [
+        "slug",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "slug": {
+      "$ref": "#/definitions/__schema3"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+    }
+  },
+  "required": [
+    "difficulty",
+    "accessTier",
+    "guide",
+    "phases",
+    "schemaVersion",
+    "module",
+    "slug",
+    "title"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30,
+      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+    },
+    "__schema1": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "tasks": {
+          "minItems": 1,
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema2"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "tasks"
+      ],
+      "additionalProperties": false
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "logicalKey": {
+          "$ref": "#/definitions/__schema3"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 12000,
+          "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "verification": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "REACT_SETUP"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "FUNCTION_TEST"
+                },
+                "file": {
+                  "type": "string",
+                  "const": "src/logic.js"
+                },
+                "function": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[a-zA-Z_][a-zA-Z_0-9]*$"
+                },
+                "cases": {
+                  "minItems": 3,
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/__schema4"
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "file",
+                "function",
+                "cases"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "JSX_CHECK"
+                },
+                "file": {
+                  "type": "string",
+                  "enum": [
+                    "src/App.jsx",
+                    "src/App.tsx"
+                  ]
+                },
+                "tags": {
+                  "minItems": 2,
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/__schema7"
+                  }
+                },
+                "events": {
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/__schema8"
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "file",
+                "tags",
+                "events"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "logicalKey",
+        "title",
+        "instructions",
+        "xp",
+        "verification"
+      ],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema5"
+          }
+        },
+        "expected": {
+          "$ref": "#/definitions/__schema6"
+        }
+      },
+      "required": [
+        "input",
+        "expected"
+      ],
+      "additionalProperties": false
+    },
+    "__schema5": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema5"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/__schema5"
+          }
+        }
+      ]
+    },
+    "__schema6": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema6"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/__schema6"
+          }
+        }
+      ]
+    },
+    "__schema7": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
+    "__schema8": {
+      "type": "string",
+      "enum": [
+        "onSubmit",
+        "onChange",
+        "onClick",
+        "onInput",
+        "onTimeUpdate",
+        "onPlay",
+        "onPause",
+        "onEnded",
+        "onKeyDown",
+        "onDrop"
+      ]
+    }
+  }
+}

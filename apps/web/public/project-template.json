@@ -1,42 +1,353 @@
 {
-  "module": { "slug": "mern", "title": "MERN Stack" },
-  "slug": "habit-counter",
-  "title": "Daily Habit Counter",
-  "difficulty": "BASIC",
-  "accessTier": "FREE",
+  "schemaVersion": 2,
+  "module": {
+    "slug": "commerce",
+    "title": "Commerce"
+  },
+  "slug": "market-lane-shop",
+  "title": "Market Lane • React Storefront",
+  "difficulty": "INTERMEDIATE",
+  "accessTier": "PLUS",
+  "guide": {
+    "overview": "Build a responsive shop with searchable products, stock-aware quantities, delivery pricing and a simulated checkout.",
+    "outcome": "Filter products, manage cart state, calculate prices in paise and validate checkout details.",
+    "prerequisites": "JavaScript arrays, objects, React state, Git, Node.js and a GitHub account.",
+    "skills": [
+      "React",
+      "JavaScript",
+      "CSS"
+    ]
+  },
   "phases": [
     {
-      "title": "Set up your app",
-      "tasks": [{
-        "logicalKey": "setup",
-        "title": "Create a Vite React starter",
-        "instructions": "Run npm create vite@latest . -- --template react, then npm install and npm run dev. Push package.json, index.html, src/App.jsx and your .bnb-verification proof to a new public GitHub repository.",
-        "checker": "GITHUB_REACT_SETUP",
-        "eligible": true,
-        "xp": 20
-      }]
+      "title": "Start with React and GitHub",
+      "tasks": [
+        {
+          "logicalKey": "setup",
+          "title": "Publish a working Vite starter",
+          "instructions": "1. In an empty folder run npm create vite@latest . -- --template react, then npm install and npm run dev.\n2. Replace the demo in src/App.jsx with a heading for Market Lane. Open the local address and confirm you see it.\n3. Create a fresh public GitHub repository. Generate your proof below and save the exact token in .bnb-verification at the project root.\n4. Commit package.json, index.html, src, the lockfile and the proof. Push to the default branch. Keep node_modules and secrets out of Git.\n\nVerify this setup before adding features. Use the same repository for every phase.",
+          "xp": 0,
+          "verification": {
+            "type": "REACT_SETUP"
+          }
+        }
+      ]
     },
     {
-      "title": "Track habits",
-      "tasks": [{
-        "logicalKey": "react-starter-logic-1",
-        "title": "Count daily repetitions",
-        "instructions": "In src/logic.js export function nextCount(count, change). Add change to count and keep the result between 0 and 10. For example nextCount(9, 2) returns 10. Push the change.",
-        "checker": "LAB_CHECK",
-        "eligible": true,
-        "xp": 30
-      }]
+      "title": "Find products by name",
+      "tasks": [
+        {
+          "logicalKey": "search",
+          "title": "Implement searchProducts",
+          "instructions": "In src/logic.js write export function searchProducts(names, query). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Create a small catalog in App.jsx with stable IDs, prices in integer paise and a stock count. Use your own names and images.\n2. Filter the array of name strings by a trimmed, case-insensitive substring. Preserve spelling and order. A blank query returns all names.\n3. Add a controlled search field and show an empty state when nothing matches.\n\nTry searchProducts([\"Desk lamp\", \"LAMP shade\", \"Chair\"], \" lamp \"). Expect [\"Desk lamp\", \"LAMP shade\"].\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "searchProducts",
+            "cases": [
+              {
+                "input": [
+                  [
+                    "Desk lamp",
+                    "LAMP shade",
+                    "Chair"
+                  ],
+                  " lamp "
+                ],
+                "expected": [
+                  "Desk lamp",
+                  "LAMP shade"
+                ]
+              },
+              {
+                "input": [
+                  [
+                    "Pen"
+                  ],
+                  "book"
+                ],
+                "expected": []
+              },
+              {
+                "input": [
+                  [
+                    "A",
+                    "B"
+                  ],
+                  "  "
+                ],
+                "expected": [
+                  "A",
+                  "B"
+                ]
+              },
+              {
+                "input": [
+                  [],
+                  "x"
+                ],
+                "expected": []
+              }
+            ]
+          }
+        }
+      ]
     },
     {
-      "title": "Show progress",
-      "tasks": [{
-        "logicalKey": "react-starter-interface",
-        "title": "Connect the buttons",
-        "instructions": "In src/App.jsx import nextCount from ./logic.js as a named import. Use useState to store the count. Add a button with onClick that calls nextCount and display the result in an output element. Try adding an eleventh repetition.",
-        "checker": "LAB_CHECK",
-        "eligible": true,
-        "xp": 50
-      }]
+      "title": "Keep cart quantities within stock",
+      "tasks": [
+        {
+          "logicalKey": "stock",
+          "title": "Implement updateQty",
+          "instructions": "In src/logic.js write export function updateQty(current, delta, stock). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Add the signed delta to current and clamp the result between 0 and stock. All inputs are integers, stock is nonnegative.\n2. Store quantities by product ID and connect plus and minus buttons. Remove a row at zero.\n3. Disable Add when the item is sold out and try repeated clicks.\n\nTry updateQty(1, 1, 5). Expect 2.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "updateQty",
+            "cases": [
+              {
+                "input": [
+                  1,
+                  1,
+                  5
+                ],
+                "expected": 2
+              },
+              {
+                "input": [
+                  2,
+                  4,
+                  3
+                ],
+                "expected": 3
+              },
+              {
+                "input": [
+                  2,
+                  -5,
+                  3
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  0,
+                  1,
+                  0
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  4,
+                  -1,
+                  6
+                ],
+                "expected": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Calculate a basket subtotal",
+      "tasks": [
+        {
+          "logicalKey": "subtotal",
+          "title": "Implement subtotal",
+          "instructions": "In src/logic.js write export function subtotal(lines). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Each line contains pricePaise and qty. Return the sum of pricePaise times qty. The empty basket totals zero.\n2. Derive the total from the current cart instead of storing it separately.\n3. Divide by 100 only for display. Verify a quantity change immediately updates the total.\n\nTry subtotal([{\"pricePaise\": 2999, \"qty\": 2}, {\"pricePaise\": 1200, \"qty\": 1}]). Expect 7198.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "subtotal",
+            "cases": [
+              {
+                "input": [
+                  [
+                    {
+                      "pricePaise": 2999,
+                      "qty": 2
+                    },
+                    {
+                      "pricePaise": 1200,
+                      "qty": 1
+                    }
+                  ]
+                ],
+                "expected": 7198
+              },
+              {
+                "input": [
+                  []
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  [
+                    {
+                      "pricePaise": 1,
+                      "qty": 3
+                    }
+                  ]
+                ],
+                "expected": 3
+              },
+              {
+                "input": [
+                  [
+                    {
+                      "pricePaise": 300,
+                      "qty": 0
+                    }
+                  ]
+                ],
+                "expected": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Estimate delivery charges",
+      "tasks": [
+        {
+          "logicalKey": "delivery",
+          "title": "Implement deliveryFee",
+          "instructions": "In src/logic.js write export function deliveryFee(subtotalPaise). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Return zero for an empty order or a subtotal of at least ₹499. Otherwise charge ₹39. All inputs and outputs are integer paise.\n2. Display subtotal, delivery fee and grand total separately.\n3. Test both sides of the free shipping threshold.\n\nTry deliveryFee(30000). Expect 3900.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "deliveryFee",
+            "cases": [
+              {
+                "input": [
+                  30000
+                ],
+                "expected": 3900
+              },
+              {
+                "input": [
+                  49900
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  49899
+                ],
+                "expected": 3900
+              },
+              {
+                "input": [
+                  0
+                ],
+                "expected": 0
+              },
+              {
+                "input": [
+                  90000
+                ],
+                "expected": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Gate a simulated checkout",
+      "tasks": [
+        {
+          "logicalKey": "checkout",
+          "title": "Implement canCheckout",
+          "instructions": "In src/logic.js write export function canCheckout(itemCount, pin). Keep earlier functions. Use plain JavaScript function declarations only, with no imports or top-level variables.\n\n1. Require at least one item and an Indian PIN supplied as a string of exactly six digits, with a nonzero first digit. Return a boolean.\n2. Use a mock delivery form with fictional data. Show inline validation and an order summary, with no payment or external submission.\n3. Confirm an empty basket cannot be ordered.\n\nTry canCheckout(1, \"452001\"). Expect true.\nCommit and push, then verify this task.",
+          "xp": 25,
+          "verification": {
+            "type": "FUNCTION_TEST",
+            "file": "src/logic.js",
+            "function": "canCheckout",
+            "cases": [
+              {
+                "input": [
+                  1,
+                  "452001"
+                ],
+                "expected": true
+              },
+              {
+                "input": [
+                  0,
+                  "452001"
+                ],
+                "expected": false
+              },
+              {
+                "input": [
+                  3,
+                  "012345"
+                ],
+                "expected": false
+              },
+              {
+                "input": [
+                  2,
+                  "12345x"
+                ],
+                "expected": false
+              },
+              {
+                "input": [
+                  2,
+                  "1234567"
+                ],
+                "expected": false
+              },
+              {
+                "input": [
+                  2,
+                  "400001"
+                ],
+                "expected": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Connect the interface",
+      "tasks": [
+        {
+          "logicalKey": "interface",
+          "title": "Integrate and test the app",
+          "instructions": "In src/App.jsx default-export a function component. Use useState. Import searchProducts, updateQty, subtotal, deliveryFee, canCheckout by name from ./logic.js and call each inside that component, including its handlers.\n\n1. Build a responsive product grid and a cart panel with quantity buttons. Make the search input update the grid.\n2. Show the running total in an output element. Submit the mock checkout form only after validation.\n3. Render an order confirmation, reset the cart and test a second order. Check sold-out products and invalid PINs.\n\nUse these JSX elements in the component: main, article, input, button, form, output. Wire onChange, onClick, onSubmit with real handlers. Run npm run build and test on mobile and desktop. Push your final changes.\n\nBNB retests your functions and checks the component source. Test the visual layout and interactions yourself.",
+          "xp": 40,
+          "verification": {
+            "type": "JSX_CHECK",
+            "file": "src/App.jsx",
+            "tags": [
+              "main",
+              "article",
+              "input",
+              "button",
+              "form",
+              "output"
+            ],
+            "events": [
+              "onChange",
+              "onClick",
+              "onSubmit"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
